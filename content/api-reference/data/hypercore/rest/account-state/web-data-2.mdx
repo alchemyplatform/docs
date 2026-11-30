@@ -1,23 +1,17 @@
 ---
 title: "Web data 2"
-description: "HyperCore private-preview documentation."
+description: "Returns the node's aggregate account payload for a user."
 ---
 
-<Markdown src="../../../../shared/preview-notice-october.mdx" />
+<Markdown src="../../../../shared/preview-notice-beta.mdx" />
 
 # Web data 2
 
 Returns the node's aggregate account payload for a user.
 
-<Note>
-
-  **Available now.** This read is served at the interim endpoint today.
-
-</Note>
-
 ## Request
 
-`POST /{apiKey}/info`
+`POST https://hyperliquid-mainnet.g.alchemy.com/v2/{apiKey}/info`
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- |
@@ -27,7 +21,7 @@ Returns the node's aggregate account payload for a user.
 ```json
 {
   "type": "webData2",
-  "user": "0x1111111111111111111111111111111111111111"
+  "user": "0xdca93881dc77fbc892f6b5ae2c1781b9eb5c8eed"
 }
 ```
 
@@ -39,4 +33,120 @@ Returns the node's aggregate account payload for a user.
 
 ## Response example
 
-The captured response is a large aggregate payload beginning with `clearinghouseState`. No additional field names are published until their contract is confirmed.
+This excerpt shows selected records and fields from a production response.
+
+```json
+{
+  "clearinghouseState": {
+    "marginSummary": {
+      "accountValue": "9.419765",
+      "totalNtlPos": "69.4666",
+      "totalRawUsd": "-60.046835",
+      "totalMarginUsed": "13.89332"
+    },
+    "crossMarginSummary": {
+      "accountValue": "9.419765",
+      "totalNtlPos": "69.4666",
+      "totalRawUsd": "-60.046835",
+      "totalMarginUsed": "13.89332"
+    },
+    "crossMaintenanceMarginUsed": "0.868332",
+    "withdrawable": "0.0",
+    "assetPositions": [
+      {
+        "type": "oneWay",
+        "position": {
+          "coin": "BTC",
+          "szi": "0.00118",
+          "leverage": {
+            "type": "cross",
+            "value": 5
+          },
+          "entryPx": "63540.0",
+          "positionValue": "69.4666",
+          "unrealizedPnl": "-5.5106",
+          "returnOnEquity": "-0.3674850488",
+          "liquidationPx": "48578.4578416649",
+          "marginUsed": "13.89332",
+          "maxLeverage": 40,
+          "cumFunding": {
+            "allTime": "42.619692",
+            "sinceOpen": "0.070739",
+            "sinceChange": "0.070739"
+          }
+        }
+      }
+    ],
+    "time": 1796074985899
+  },
+  "leadingVaults": [],
+  "totalVaultEquity": "0.0",
+  "openOrders": [],
+  "agentAddress": null,
+  "agentValidUntil": null,
+  "cumLedger": "999.99",
+  "meta": {
+    "universe": [
+      {
+        "szDecimals": 5,
+        "maxLeverage": 40,
+        "marginTableId": 56
+      },
+      {
+        "szDecimals": 4,
+        "maxLeverage": 25,
+        "marginTableId": 55
+      }
+    ],
+    "marginTables": [
+      [
+        50,
+        {
+          "marginTiers": [
+            {
+              "lowerBound": "0.0",
+              "maxLeverage": 50
+            }
+          ]
+        }
+      ],
+      [
+        51,
+        {
+          "marginTiers": [
+            {
+              "lowerBound": "0.0",
+              "maxLeverage": 10
+            },
+            {
+              "lowerBound": "3000000.0",
+              "maxLeverage": 5
+            }
+          ]
+        }
+      ]
+    ],
+    "collateralToken": 0
+  },
+  "assetCtxs": [],
+  "serverTime": 1796074985899,
+  "isVault": false,
+  "user": "0xdca93881dc77fbc892f6b5ae2c1781b9eb5c8eed",
+  "twapStates": [],
+  "spotState": {
+    "balances": [
+      {
+        "coin": "USDC",
+        "token": 0,
+        "total": "3.440787",
+        "hold": "0.0",
+        "entryNtl": "0.0"
+      }
+    ]
+  },
+  "perpsAtOpenInterestCap": [
+    "ACE",
+    "CANTO"
+  ]
+}
+```

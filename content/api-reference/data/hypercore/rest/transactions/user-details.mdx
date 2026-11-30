@@ -1,0 +1,105 @@
+---
+title: "User transactions"
+description: "Returns a user's recent HyperCore transactions, in the same format as Hyperliquid's explorer."
+---
+
+<Markdown src="../../../../shared/preview-notice-beta.mdx" />
+
+# User transactions
+
+Retrieve recent HyperCore transactions signed by an account, newest first.
+
+## Limits and coverage
+
+* Returns up to `limit` transactions per response, with a maximum of 500.
+* Coverage starts with blocks from November 9, 2026.
+* Continue with the response's `next_cursor` value.
+
+The transaction hash may be empty, and the action object may not include every field Hyperliquid returns. When you have a transaction hash, use [Transaction details](/docs/data/hypercore/rest-api/transactions/transaction-details) for full transaction details. Use `position` to identify a transaction when its hash is empty.
+
+## Request
+
+`POST https://hyperliquid-mainnet.g.alchemy.com/v2/{apiKey}/info`
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `type` | string | Yes | Selects `userDetails`. |
+| `user` | string | Yes | Master or sub-account address. |
+| `limit` | integer | No | Maximum transactions in a response; at most 500. |
+| `startTime` | integer | No | Start time as a Unix timestamp in milliseconds. |
+| `endTime` | integer | No | End time as a Unix timestamp in milliseconds. |
+| `cursor` | string | No | The previous response's `next_cursor` value. |
+
+```json
+{
+  "type": "userDetails",
+  "user": "0xcc1a4be5746624dfc37700fb45e3b6f17e1077ff",
+  "limit": 1,
+  "startTime": 1794239830000,
+  "endTime": 1794239832000
+}
+```
+
+## Response fields
+
+| Field                | Type           | Description                                                                 |
+| -------------------- | -------------- | --------------------------------------------------------------------------- |
+| `type`               | string         | Always `userDetails`.                                                       |
+| `txs[]`              | array          | Transactions, newest first.                                                 |
+| `txs[].time`         | integer        | Millisecond timestamp of the block.                                         |
+| `txs[].user`         | string         | Address that signed the action.                                             |
+| `txs[].action`       | object         | Action data; some fields may be omitted. `action.type` selects its shape.                         |
+| `txs[].block`        | integer        | Block height.                                                               |
+| `txs[].hash`         | string         | Transaction hash, which may be empty. Use `position` when it is empty.        |
+| `txs[].error`        | string \| null | Error message if the action failed, otherwise `null`.                       |
+| `txs[].position`     | object         | `block`, plus `n1` and `n2`: the transaction's index within the block.      |
+| `next_cursor`        | string \| null | Pass as `cursor` to get the next page; `null` when there are no more.       |
+
+## Response example
+
+This excerpt shows selected records and fields from a production response.
+
+```json
+{
+  "type": "userDetails",
+  "txs": [
+    {
+      "time": 1794239830944,
+      "user": "0xcc1a4be5746624dfc37700fb45e3b6f17e1077ff",
+      "action": {
+        "type": "sendAsset",
+        "signatureChainId": "0x66eee",
+        "hyperliquidChain": "Mainnet",
+        "destination": "0x703f3C82c175bd3c362840E8CB2ccad50a77e695",
+        "sourceDex": "",
+        "destinationDex": "",
+        "token": "USDC",
+        "amount": "17.812059",
+        "fromSubAccount": "",
+        "nonce": 1794239830162
+      },
+      "block": 1215111405,
+      "hash": "",
+      "error": null,
+      "position": {
+        "block": 1215111405,
+        "n1": 1212,
+        "n2": 0
+      }
+    }
+  ],
+  "next_cursor": "1215111405:1212:0",
+  "coverage": {
+    "from_block": 1214399901,
+    "to_block": 1240783500,
+    "from": "2026-11-09T01:52:44Z",
+    "to": "2026-11-30T21:28:50Z"
+  }
+}
+```
+
+## Pagination
+
+Repeat the request with `cursor` set to `next_cursor`. Stop when `next_cursor` is `null`. Keep your time filters the same across pages.
+
+Use overlapping time windows and deduplicate records when you combine results. Do not assume that a record at a time boundary appears in only one response.

@@ -1,24 +1,17 @@
 ---
 title: "Outcome metadata"
-description: "HyperCore private-preview documentation."
+description: "Returns registered outcome-market specifications and questions."
 ---
 
-<Markdown src="../../../../shared/preview-notice-october.mdx" />
+<Markdown src="../../../../shared/preview-notice-beta.mdx" />
 
 # Outcome metadata
 
 Returns registered outcome-market specifications and questions.
 
-
-<Note>
-
-  **Available now.** This read is served at the interim endpoint today.
-
-</Note>
-
 ## Request
 
-`POST /{apiKey}/info`
+`POST https://hyperliquid-mainnet.g.alchemy.com/v2/{apiKey}/info`
 
 | Parameter | Type   | Required | Description            |
 | --------- | ------ | -------- | ---------------------- |
@@ -44,26 +37,96 @@ Returns registered outcome-market specifications and questions.
 | `outcomes[].venue`            | string  | Observed venue identifier, for example `out`; semantics are unconfirmed. |
 | `outcomes[].deployerFeeScale` | string  | Returned deployer-fee scale value; semantics are unconfirmed. |
 | `questions[]`                 | array   | Question records associated with outcome markets.   |
-| `deployers`                   | array   | Addresses registered to deploy outcome markets.     |
-| `feeScale`                    | integer | Fee-scale setting used for outcome-market fees.     |
+| `deployers[]` | array | Deployer records, including `deployer`, `venue`, and `subDeployers`. |
+| `feeScale` | string | Fee-scale setting used for outcome-market fees. |
 
 ## Response example
+
+This excerpt shows selected records and fields from a production response.
 
 ```json
 {
   "outcomes": [
     {
-      "outcome": 1209,
-      "name": "template:priceTouch",
-      "description": "perp:HYPE|priceDescription:HYPE-USDC perp mark |seconds:1|target:100|time:20261001-0000",
-      "sideSpecs": [{ "name": "template:Yes" }, { "name": "template:No" }],
+      "outcome": 46302,
+      "sideSpecs": [
+        {},
+        {}
+      ],
+      "quoteToken": "USDC",
+      "venue": "fox"
+    },
+    {
+      "outcome": 51848,
+      "sideSpecs": [
+        {},
+        {}
+      ],
       "quoteToken": "USDC",
       "venue": "out",
       "deployerFeeScale": "1.0"
     }
   ],
-  "questions": [],
-  "deployers": [],
-  "feeScale": 0
+  "questions": [
+    {
+      "question": 734,
+      "fallbackOutcome": 51000,
+      "namedOutcomes": [
+        51001,
+        51002
+      ],
+      "settledNamedOutcomes": []
+    },
+    {
+      "question": 742,
+      "fallbackOutcome": 51848,
+      "namedOutcomes": [
+        51849,
+        51850
+      ],
+      "settledNamedOutcomes": []
+    }
+  ],
+  "deployers": [
+    {
+      "deployer": "0x08e9c89f46dccee91bdb85c6532eb93a4c335efe",
+      "venue": "skew",
+      "subDeployers": [
+        [
+          "registerAndAssociateNamedOutcomeFromTemplate",
+          [
+            "0x1c867861e0cffb0eba07d9d94f716189c130dac6"
+          ]
+        ],
+        [
+          "registerQuestionFromTemplate",
+          [
+            "0x1c867861e0cffb0eba07d9d94f716189c130dac6"
+          ]
+        ]
+      ]
+    },
+    {
+      "deployer": "0x0c46eb73fae2816f219fcf11f50d6d3c59b5819e",
+      "venue": "out",
+      "subDeployers": [
+        [
+          "registerAndAssociateNamedOutcomeFromTemplate",
+          [
+            "0x6947a610ef50f8b5d4b59abcd94dd75aaaa645b9",
+            "0xe5051ac5db90efacb1daffd43135dd477e5dbdab"
+          ]
+        ],
+        [
+          "registerQuestionFromTemplate",
+          [
+            "0x6947a610ef50f8b5d4b59abcd94dd75aaaa645b9",
+            "0xe5051ac5db90efacb1daffd43135dd477e5dbdab"
+          ]
+        ]
+      ]
+    }
+  ],
+  "feeScale": "1.0"
 }
 ```

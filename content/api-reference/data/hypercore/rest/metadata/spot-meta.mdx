@@ -1,24 +1,17 @@
 ---
 title: "Spot metadata"
-description: "HyperCore private-preview documentation."
+description: "Returns spot token and spot-pair definitions."
 ---
 
-<Markdown src="../../../../shared/preview-notice-october.mdx" />
+<Markdown src="../../../../shared/preview-notice-beta.mdx" />
 
 # Spot metadata
 
 Returns spot token and spot-pair definitions.
 
-
-<Note>
-
-  **Available now.** This read is served at the interim endpoint today.
-
-</Note>
-
 ## Request
 
-`POST /{apiKey}/info`
+`POST https://hyperliquid-mainnet.g.alchemy.com/v2/{apiKey}/info`
 
 | Parameter | Type   | Required | Description         |
 | --------- | ------ | -------- | ------------------- |
@@ -41,7 +34,9 @@ Returns spot token and spot-pair definitions.
 | `tokens[].index`         | integer        | Zero-based index used to reference this token.            |
 | `tokens[].tokenId`       | string         | Onchain identifier assigned to the spot token.            |
 | `tokens[].isCanonical`   | boolean        | Whether this token is in the canonical spot universe.     |
-| `tokens[].evmContract`   | string \| null | EVM contract address, or `null` when none is assigned.    |
+| `tokens[].evmContract` | object \| null | EVM contract metadata, or `null` when none is assigned. |
+| `tokens[].evmContract.address` | string | EVM contract address. |
+| `tokens[].evmContract.evm_extra_wei_decimals` | integer | Additional decimal places used by the EVM contract. |
 | `tokens[].fullName`      | string \| null | Full token name, or `null` when not supplied.             |
 | `universe[]`             | array          | Ordered spot-pair definitions.                            |
 | `universe[].name`        | string         | Spot-pair symbol, for example `PURR/USDC`.                |
@@ -51,22 +46,53 @@ Returns spot token and spot-pair definitions.
 
 ## Response example
 
+This excerpt shows selected records and fields from a production response.
+
 ```json
 {
+  "universe": [
+    {
+      "tokens": [
+        1,
+        0
+      ],
+      "index": 0,
+      "isCanonical": true
+    },
+    {
+      "tokens": [
+        2,
+        0
+      ],
+      "index": 1,
+      "isCanonical": false
+    }
+  ],
   "tokens": [
     {
-      "name": "USDC",
       "szDecimals": 8,
       "weiDecimals": 8,
       "index": 0,
       "tokenId": "0x6d1e7cde53ba9467b783cb7c530ce054",
       "isCanonical": true,
-      "evmContract": null,
-      "fullName": null
+      "evmContract": {
+        "address": "0x6b9e773128f453f5c2c60935ee2de2cbc5390a24",
+        "evm_extra_wei_decimals": -2
+      },
+      "deployerTradingFeeShare": "0.0"
+    },
+    {
+      "szDecimals": 0,
+      "weiDecimals": 5,
+      "index": 1,
+      "tokenId": "0xc1fb593aeffbeb02f85e0308e9956a90",
+      "isCanonical": true,
+      "evmContract": {
+        "address": "0x9b498c3c8a0b8cd8ba1d9851d40d186f1872b44e",
+        "evm_extra_wei_decimals": 13
+      },
+      "deployerTradingFeeShare": "0.0"
     }
-  ],
-  "universe": [
-    { "name": "PURR/USDC", "tokens": [1, 0], "index": 0, "isCanonical": true }
   ]
 }
 ```
