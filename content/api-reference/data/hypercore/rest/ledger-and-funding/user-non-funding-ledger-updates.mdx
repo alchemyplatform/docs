@@ -17,6 +17,8 @@ If you omit `startTime`, the response contains the most recent 2,000 records, ne
 
 To query events by block instead of by wallet, use [Ledger updates by block](/docs/data/hypercore/rest-api/ledger-and-funding/ledger-updates-by-block).
 
+For `deposit` and `withdraw` events, `hash` is the Arbitrum bridge transaction hash, not a Hyperliquid transaction hash. Neither `txDetails` nor Hyperliquid's own explorer resolves these hashes. Our `txDetails` response is HTTP `200` with `{"type":"error","message":"invalid hash"}`. See the [production bridge-hash example](/docs/data/hypercore/rest-api/transactions/transaction-details#deposit-and-withdrawal-hashes).
+
 ## Request
 
 `POST https://hyperliquid-mainnet.g.alchemy.com/v2/{apiKey}/info`
@@ -44,7 +46,7 @@ To query events by block instead of by wallet, use [Ledger updates by block](/do
 | `[]`            | array   | Non-funding ledger events for the requested time range.  |
 | `[].delta`      | object  | Event-specific payload; use `type` to select its schema. |
 | `[].delta.type` | string  | Ledger event kind that determines the `delta` shape.     |
-| `[].hash`       | string  | Transaction hash that recorded the ledger event.         |
+| `[].hash`       | string  | Transaction hash for the event; an Arbitrum bridge transaction hash for `deposit` and `withdraw`. |
 | `[].time`       | integer | Millisecond timestamp of the ledger event.               |
 
 ## Response example

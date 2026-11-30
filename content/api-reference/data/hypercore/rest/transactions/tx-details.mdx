@@ -13,8 +13,6 @@ Retrieve a HyperCore transaction by hash, including the signer, action, block, a
 
 Coverage starts with blocks from November 9, 2026. An out-of-coverage hash can return `422` with a message describing the indexed range.
 
-Some hashes, mostly system actions such as withdrawals, return HTTP `200` with `{"type":"error","message":"invalid hash"}`.
-
 ## Request
 
 `POST https://hyperliquid-mainnet.g.alchemy.com/v2/{apiKey}/info`
@@ -73,14 +71,43 @@ This excerpt shows selected records and fields from a production response.
 }
 ```
 
-## Invalid-hash response
+## Deposit and withdrawal hashes
 
-The following production request returned HTTP `200` with an error object. Check the response's `type` as well as the HTTP status.
+For `deposit` and `withdraw` ledger events, `hash` is the Arbitrum bridge transaction hash. It does not identify a Hyperliquid transaction, so `txDetails` does not resolve it. Hyperliquid's own explorer does not resolve these hashes either.
+
+The following production ledger request returned a withdrawal event:
+
+```json
+{
+  "type": "ledgerEventsByBlock",
+  "startBlock": 1215012404,
+  "endBlock": 1215112403,
+  "types": ["deposit", "withdraw"],
+  "limit": 1
+}
+```
+
+Response excerpt, HTTP `200`:
+
+```json
+[
+  {
+    "block": 1215013138,
+    "time": 1794232814188,
+    "hash": "0x96cffff29cb887737b5b463f3f0a4ecf24867852303863ac34f6cb612075bcfc",
+    "delta": {
+      "type": "withdraw"
+    }
+  }
+]
+```
+
+Passing that bridge hash to `txDetails` returned HTTP `200` with an error object. Check the response's `type` as well as the HTTP status.
 
 ```json
 {
   "type": "txDetails",
-  "hash": "0x7e13bf08088a4ac12965ab084f822ecd5abf643788b90072541144e319c0d0e3"
+  "hash": "0x96cffff29cb887737b5b463f3f0a4ecf24867852303863ac34f6cb612075bcfc"
 }
 ```
 

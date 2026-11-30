@@ -16,6 +16,8 @@ Retrieve non-funding ledger events across all accounts in a block or block range
 * The default page size is 2,000 records; `limit` can be at most 5,000.
 * Use the returned cursor to retrieve the next page.
 
+For `deposit` and `withdraw` events, `hash` is the Arbitrum bridge transaction hash, not a Hyperliquid transaction hash. Neither `txDetails` nor Hyperliquid's own explorer resolves these hashes. Our `txDetails` response is HTTP `200` with `{"type":"error","message":"invalid hash"}`. See the [production bridge-hash example](/docs/data/hypercore/rest-api/transactions/transaction-details#deposit-and-withdrawal-hashes).
+
 ## Request
 
 `POST https://hyperliquid-mainnet.g.alchemy.com/v2/{apiKey}/info`
@@ -45,7 +47,7 @@ Retrieve non-funding ledger events across all accounts in a block or block range
 | `[]`            | array     | Ledger events in block order.                                                                             |
 | `[].block`      | integer   | Block height that contains the event.                                                                     |
 | `[].time`       | integer   | Millisecond timestamp of the event.                                                                       |
-| `[].hash`       | string    | Transaction hash that recorded the event.                                                                 |
+| `[].hash`       | string    | Transaction hash for the event; an Arbitrum bridge transaction hash for `deposit` and `withdraw`.             |
 | `[].users`      | string\[] | Addresses affected by the event.                                                                          |
 | `[].delta`      | object    | Event payload, in the same format as `userNonFundingLedgerUpdates`. `delta.type` selects the shape.       |
 
