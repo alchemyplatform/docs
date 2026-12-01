@@ -90,8 +90,9 @@ paths:
         "200":
           description: >-
             The response varies by request type. Examples are excerpts of production responses with
-            selected records and fields. A transaction lookup can return an error object with type:
-            error and message: invalid hash.
+            selected records and fields. For a malformed transaction hash, a lookup can return an
+            error object with type: error and message: invalid hash. Deposit and withdrawal ledger
+            hashes return a separate error identifying them as Arbitrum bridge transaction hashes.
           content:
             application/json:
               schema:
@@ -265,6 +266,30 @@ paths:
                       block: 1215111405
                       hash: "0x656a262cc3d1fbe666e304486d20ed0204bc00125ed51ab80932d17f82d5d5d1"
                       error: null
+                bridgeTransactionHashError:
+                  value:
+                    type: error
+                    message: "not a Hyperliquid L1 transaction hash. Deposits and withdrawals carry the Arbitrum bridge transaction hash in the ledger (allLedgerUpdates, userNonFundingLedgerUpdates): that transaction lives on Arbitrum and cannot be resolved here nor on the Hyperliquid explorer; look it up on an Arbitrum explorer. Only hashes returned by txDetails, userDetails or blockDetails resolve."
+                malformedTransactionHashError:
+                  value:
+                    type: error
+                    message: invalid hash
+                userFills:
+                  value:
+                    - coin: BTC
+                      px: "63540.0"
+                      sz: "0.00118"
+                      side: B
+                      time: 1795063539355
+                      startPosition: "0.0"
+                      dir: Open Long
+                      closedPnl: "0.0"
+                      hash: "0x9434813ac6567a0295ae04491cdde60202870020615998d437fd2c8d855a53ed"
+                      oid: 609884914285
+                      crossed: true
+                      tid: 237489617481800
+                      fee: "0.06238"
+                      feeToken: USDC
                 userDetails:
                   value:
                     type: userDetails

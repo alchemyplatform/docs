@@ -102,12 +102,32 @@ Response excerpt, HTTP `200`:
 ]
 ```
 
-Passing that bridge hash to `txDetails` returned HTTP `200` with an error object. Check the response's `type` as well as the HTTP status.
+Passing that bridge hash to `txDetails` returned HTTP `200` with an error object that identifies it as an Arbitrum bridge transaction hash. Check the response's `type` as well as the HTTP status.
 
 ```json
 {
   "type": "txDetails",
   "hash": "0x96cffff29cb887737b5b463f3f0a4ecf24867852303863ac34f6cb612075bcfc"
+}
+```
+
+Response, HTTP `200`:
+
+```json
+{
+  "type": "error",
+  "message": "not a Hyperliquid L1 transaction hash. Deposits and withdrawals carry the Arbitrum bridge transaction hash in the ledger (allLedgerUpdates, userNonFundingLedgerUpdates): that transaction lives on Arbitrum and cannot be resolved here nor on the Hyperliquid explorer; look it up on an Arbitrum explorer. Only hashes returned by txDetails, userDetails or blockDetails resolve."
+}
+```
+
+## Malformed hashes
+
+For a malformed hash, `txDetails` returns HTTP `200` with `{"type":"error","message":"invalid hash"}`. The following production request used a hash shorter than 32 bytes:
+
+```json
+{
+  "type": "txDetails",
+  "hash": "0x1234"
 }
 ```
 

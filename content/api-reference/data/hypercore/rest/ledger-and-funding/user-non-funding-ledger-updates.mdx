@@ -17,7 +17,16 @@ If you omit `startTime`, the response contains the most recent 2,000 records, ne
 
 To query events by block instead of by wallet, use [Ledger updates by block](/docs/data/hypercore/rest-api/ledger-and-funding/ledger-updates-by-block).
 
-For `deposit` and `withdraw` events, `hash` is the Arbitrum bridge transaction hash, not a Hyperliquid transaction hash. Neither `txDetails` nor Hyperliquid's own explorer resolves these hashes. Our `txDetails` response is HTTP `200` with `{"type":"error","message":"invalid hash"}`. See the [production bridge-hash example](/docs/data/hypercore/rest-api/transactions/transaction-details#deposit-and-withdrawal-hashes).
+For `deposit` and `withdraw` events, `hash` is the Arbitrum bridge transaction hash, not a Hyperliquid transaction hash. Neither `txDetails` nor Hyperliquid's own explorer resolves these hashes. Our `txDetails` response is HTTP `200` with an error that identifies the bridge hash:
+
+```json
+{
+  "type": "error",
+  "message": "not a Hyperliquid L1 transaction hash. Deposits and withdrawals carry the Arbitrum bridge transaction hash in the ledger (allLedgerUpdates, userNonFundingLedgerUpdates): that transaction lives on Arbitrum and cannot be resolved here nor on the Hyperliquid explorer; look it up on an Arbitrum explorer. Only hashes returned by txDetails, userDetails or blockDetails resolve."
+}
+```
+
+See the [production bridge-hash example](/docs/data/hypercore/rest-api/transactions/transaction-details#deposit-and-withdrawal-hashes).
 
 ## Request
 
