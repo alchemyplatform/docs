@@ -1,13 +1,13 @@
 ---
 title: "Token Protection API quickstart"
-description: "Check an ERC-20 token, choose how to display it, and handle slow first requests and errors."
+description: "Check an ERC-20 token, choose how to display it, and handle pending results and errors."
 ---
 
 <Markdown src="../../shared/preview-notice.mdx" />
 
 Check USDC on Ethereum and use its classification to decide how your app displays it. You need access to the private preview and an Alchemy API key.
 
-Use Node.js 18 or later for the TypeScript example. The example includes timeout and retry handling.
+Use Node.js 18 or later for the TypeScript example. The example includes handling for pending results and retries.
 
 <Steps>
   <Step title="Get an API key">
@@ -21,11 +21,12 @@ Use Node.js 18 or later for the TypeScript example. The example includes timeout
     curl --request POST \
       --url 'https://api.g.alchemy.com/data/v1/YOUR_API_KEY/tokens/scan' \
       --header 'Content-Type: application/json' \
-      --max-time 90 \
       --data '{"contract":"0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48","network":"eth-mainnet"}'
     ```
 
-    The TypeScript version retries temporary HTTP errors. The final step explains that behavior.
+    If the response is `202 Accepted` with `{"data": null}`, the token hasn't been analyzed yet. Wait the number of seconds in the `Retry-After` response header, then send the same request again.
+
+    The TypeScript version waits and retries while the token is pending, and retries temporary HTTP errors. The final step explains that behavior.
 
     ```typescript
     interface TokenProtection {
@@ -35,7 +36,7 @@ Use Node.js 18 or later for the TypeScript example. The example includes timeout
       symbol?: string;
       decimals?: number;
       classification: "benign" | "spam" | "scam" | "unknown";
-      riskFeatures: string[];
+      signals: string[];
       confidence: number;
       scannedAt: string;
     }
@@ -59,6 +60,8 @@ Use Node.js 18 or later for the TypeScript example. The example includes timeout
         : Math.max(backoff, retryAt - Date.now());
     }
 
+    const MAX_ATTEMPTS = 4;
+
     async function getTokenProtection({
       apiKey,
       contract,
@@ -69,29 +72,31 @@ Use Node.js 18 or later for the TypeScript example. The example includes timeout
       network: string;
     }): Promise<TokenProtection> {
       const url = `https://api.g.alchemy.com/data/v1/${encodeURIComponent(apiKey)}/tokens/scan`;
-      for (let attempt = 0; attempt < 4; attempt++) {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 90_000);
-        let delay = 0;
-        try {
-          const response = await fetch(url, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ contract, network }),
-            signal: controller.signal,
-          });
-          if (response.ok) {
-            const body = (await response.json()) as ProtectionResponse;
-            return body.data;
+      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+        const response = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contract, network }),
+        });
+        const isLastAttempt = attempt === MAX_ATTEMPTS - 1;
+
+        // fetch treats 202 as ok, so check for a pending result first.
+        if (response.status === 202) {
+          await response.body?.cancel();
+          if (isLastAttempt) {
+            throw new Error("Token is still being analyzed; try again later");
           }
+        } else if (response.ok) {
+          const body = (await response.json()) as ProtectionResponse;
+          return body.data;
+        } else {
           const message = await response.text();
-          if (![429, 502, 503].includes(response.status) || attempt === 3) {
+          if (![429, 503].includes(response.status) || isLastAttempt) {
             throw new Error(`HTTP ${response.status}: ${message}`);
           }
-          delay = retryDelayMs(response.headers.get("Retry-After"), attempt);
-        } finally {
-          clearTimeout(timeout);
         }
+
+        const delay = retryDelayMs(response.headers.get("Retry-After"), attempt);
         await new Promise((resolve) => setTimeout(resolve, delay));
       }
       throw new Error("Request attempts exhausted");
@@ -116,7 +121,7 @@ Use Node.js 18 or later for the TypeScript example. The example includes timeout
         "symbol": "USDC",
         "decimals": 6,
         "classification": "benign",
-        "riskFeatures": ["verified_legit"],
+        "signals": ["verified_legit"],
         "confidence": 1,
         "scannedAt": "2026-11-18T12:00:00Z"
       }
@@ -147,15 +152,13 @@ Use Node.js 18 or later for the TypeScript example. The example includes timeout
     For the illustrative benign result above, this prints `show`.
   </Step>
 
-  <Step title="Handle slow first requests and errors">
-    The first request for a token we haven't seen can take noticeably longer because we analyze it on demand. Later requests return the stored result. We're working on making first requests faster.
+  <Step title="Handle pending results and errors">
+    If the token hasn't been analyzed yet, the API returns `202 Accepted` with `{"data": null}`. `null` means "still analyzing", not a classification. Wait the number of seconds in the `Retry-After` response header, then send the same request again.
 
-    Set client timeouts to at least 60 seconds. Both examples use a 90-second timeout; this is a client setting, not a response-time promise.
+    The TypeScript helper makes at most four attempts. It checks for `202` before `response.ok`, because `fetch` treats a `202` as a successful response. On `202`, it waits for `Retry-After` and sends the request again. It also retries HTTP `429` and `503` with exponential backoff, waiting at least as long as `Retry-After` when present. It accepts that header as seconds or an HTTP date. The helper doesn't wait after the last attempt; if the token is still pending, it throws a "still being analyzed" error so your app can try again later.
 
-    The TypeScript helper makes at most four attempts. It retries HTTP `429`, `502` and `503` with exponential backoff, waiting at least as long as `Retry-After` when present. It accepts that header as seconds or an HTTP date.
-
-    HTTP `400` and `404` are surfaced without retrying, as are other HTTP errors. Transport errors and timeouts are surfaced so your app can decide what to do next.
+    An address with no contract code, such as a wallet, can't be a token. The API returns HTTP `400` with the message `address is not a token contract` instead of a classification. The helper surfaces `400` and other HTTP errors without retrying. Network errors are also surfaced so your app can decide what to do next.
   </Step>
 </Steps>
 
-See the [endpoint reference](/docs/data/token-protection-api/endpoints/get-token-protection) for the complete request, response and risk feature definitions.
+See the [endpoint reference](/docs/data/token-protection-api/endpoints/get-token-protection) for the complete request, response and signal definitions.

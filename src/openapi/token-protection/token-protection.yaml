@@ -5,7 +5,7 @@ info:
   title: Token Protection API
   version: "1.0.0"
   description: >-
-    Check an ERC-20 token's classification and the risk features behind the result.
+    Check an ERC-20 token's classification and the signals behind the result.
     We analyze the token's contract, onchain activity and market data.
 servers:
   - url: https://api.g.alchemy.com
@@ -21,9 +21,9 @@ paths:
         - Token Protection
       summary: Get token protection
       description: |-
-        **Private preview:** Check the classification and risk features for one ERC-20 token contract.
+        **Private preview:** Check the classification and signals for one ERC-20 token contract.
 
-        During the beta, the first request for a token we haven't seen can take noticeably longer because we analyze it on demand. Later requests return the stored result. We're working on making first requests faster; set client timeouts generously.
+        If the token hasn't been analyzed yet, the response is `202 Accepted` with `{"data": null}`. Wait the number of seconds in the `Retry-After` response header, then send the same request again. `null` means "still analyzing", not a classification.
 
         **Compute units:** pending
 
@@ -33,7 +33,6 @@ paths:
         curl --request POST \
           --url 'https://api.g.alchemy.com/data/v1/YOUR_API_KEY/tokens/scan' \
           --header 'Content-Type: application/json' \
-          --max-time 90 \
           --data '{"contract":"0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48","network":"eth-mainnet"}'
         ```
       parameters:
@@ -80,7 +79,7 @@ paths:
                       symbol: USDC
                       decimals: 6
                       classification: benign
-                      riskFeatures:
+                      signals:
                         - verified_legit
                       confidence: 1
                       scannedAt: "2026-11-18T12:00:00Z"
@@ -95,7 +94,7 @@ paths:
                       symbol: EXAMPLE
                       decimals: 18
                       classification: spam
-                      riskFeatures:
+                      signals:
                         - airdrop_dust
                         - spammy_metadata
                       confidence: 0.91
@@ -111,30 +110,44 @@ paths:
                       symbol: CLAIM
                       decimals: 18
                       classification: scam
-                      riskFeatures:
+                      signals:
                         - fake_balance
                         - phishing_lure
                       confidence: 1
                       scannedAt: "2026-11-18T12:00:00Z"
+        "202":
+          description: >-
+            The token hasn't been analyzed yet. Wait the number of seconds in
+            `Retry-After`, then send the same request again. `null` means
+            "still analyzing", not a classification.
+          headers:
+            Retry-After:
+              description: Seconds to wait before sending the same request again.
+              required: true
+              schema:
+                type: integer
+                example: 120
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: "null"
+              examples:
+                pending:
+                  summary: Analysis in progress
+                  value:
+                    data: null
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "404":
-          description: The token could not be found on this network.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
         "429":
           description: >-
             Too many requests. Retry with backoff and honor `Retry-After`.
-        "502":
-          description: The request failed; retry later.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
         "503":
           description: Token protection is temporarily unavailable; retry later.
           content:
@@ -146,11 +159,19 @@ components:
     BadRequest:
       description: >-
         The body is not valid JSON, the contract address is malformed, or the
-        network is not supported.
+        network is not supported. Also returned when the address has no
+        contract code (for example, a wallet), so it can't be a token. The
+        message is `address is not a token contract`.
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+          examples:
+            notATokenContract:
+              summary: Address has no contract code
+              value:
+                error:
+                  message: address is not a token contract
     Unauthorized:
       description: Missing or invalid API key.
       content:
@@ -185,7 +206,7 @@ components:
         - contractAddress
         - network
         - classification
-        - riskFeatures
+        - signals
         - confidence
         - scannedAt
       properties:
@@ -220,12 +241,12 @@ components:
             - spam
             - scam
             - unknown
-        riskFeatures:
+        signals:
           type: array
           description: |-
-            Features behind the classification. The list can be empty, and new features may be added.
+            Signals behind the classification. The list can be empty, and new signals may be added.
 
-            | Feature | Meaning |
+            | Signal | Meaning |
             | --- | --- |
             | `honeypot` | Signs that holders may be unable to sell. |
             | `cannot_sell` | Signs that holders cannot sell their full balance. |
