@@ -27,6 +27,7 @@ For more details, check out the [Compute Units](/docs/reference/compute-units#wh
 | eth\_baseFee                             | 10                          |               |
 | eth\_blobBaseFee                         | 10                          |               |
 | eth\_blockNumber                         | 10                          |               |
+| eth\_config                              | 10                          |               |
 | eth\_createAccessList                    | 10                          |               |
 | eth\_feeHistory                          | 10                          |               |
 | eth\_getAssetBalance                     | 10                          |               |
@@ -47,6 +48,7 @@ For more details, check out the [Compute Units](/docs/reference/compute-units#wh
 | eth\_getAccount                          | 20                          |               |
 | eth\_getBalance                          | 20                          |               |
 | eth\_getBlobSidecars                     | 20                          |               |
+| eth\_getBlockAccessListByBlockHash       | 20                          |               |
 | eth\_getBlockByHash                      | 20                          |               |
 | eth\_getBlockByNumber                    | 20                          |               |
 | eth\_getBlockReceipts                    | 20                          | 500           |
@@ -55,6 +57,8 @@ For more details, check out the [Compute Units](/docs/reference/compute-units#wh
 | eth\_getCode                             | 20                          |               |
 | eth\_getFilterChanges                    | 20                          |               |
 | eth\_getFinalizedHeader                  | 20                          |               |
+| eth\_getHeaderByHash                     | 20                          |               |
+| eth\_getHeaderByNumber                   | 20                          |               |
 | eth\_getProof                            | 20                          |               |
 | eth\_getRawTransactionByHash             | 20                          |               |
 | eth\_getRootHash                         | 20                          |               |
@@ -63,6 +67,7 @@ For more details, check out the [Compute Units](/docs/reference/compute-units#wh
 | eth\_getTransactionByBlockHashAndIndex   | 20                          |               |
 | eth\_getTransactionByBlockNumberAndIndex | 20                          |               |
 | eth\_getTransactionByHash                | 20                          |               |
+| eth\_getTransactionBySenderAndNonce      | 20                          |               |
 | eth\_getTransactionCount                 | 20                          |               |
 | eth\_getTransactionReceipt               | 20                          |               |
 | eth\_getTransactionReceiptsByBlock       | 20                          | 1500          |
@@ -108,6 +113,7 @@ For more details, check out the [Compute Units](/docs/reference/compute-units#wh
 | getTokenAccountsByDelegate        | 10                          |               |
 | getTokenAccountsByOwner           | 10                          |               |
 | getTokenAccountsByOwnerV2         | 10                          |               |
+| getAgGenesisCert                  | 20                          |               |
 | getBlockCommitment                | 20                          |               |
 | getBlockHeight                    | 20                          |               |
 | getBlocksWithLimit                | 20                          |               |
@@ -154,6 +160,7 @@ For more details, check out the [Compute Units](/docs/reference/compute-units#wh
 | getInflationReward                | 40                          | 300           |
 | getSignaturesForAddress           | 40                          |               |
 | getTokenAccountsByOwnerAtSlot     | 40                          | 100           |
+| getTokenHoldersAtSlot             | 40                          | 100           |
 | getTransaction                    | 40                          |               |
 | getTransactionsForAddress         | 100                         |               |
 | getAsset\_v2                      | 160                         | 200           |
@@ -169,6 +176,7 @@ For more details, check out the [Compute Units](/docs/reference/compute-units#wh
 | getAssetsByGroup\_v2              | 480                         | 200           |
 | getAssetsByOwner\_v2              | 480                         | 200           |
 | searchAssets\_v2                  | 480                         | 200           |
+| simulateTransactionsAtSlot        | 1500                        |               |
 | getLargestAccounts                | 3000                        |               |
 | batch\*                           | CU of method # times called |               |
 {/* cu:auto end */}
@@ -227,6 +235,19 @@ For more details, check out the [Compute Units](/docs/reference/compute-units#wh
 | getValidityProofV2                    | 1200 | 500           |
 {/* cu:auto end */}
 
+# Solana: Trader API
+
+[Solana Trader API](/docs/chains/solana/solana-trader-api) endpoints return swap quotes and, on request, an assembled Solana transaction. Alchemy currently routes Trader API requests through Metis.
+
+{/* cu:auto product="solana-trader" */}
+| Method                      | CU  | Throughput CU |
+| --------------------------- | --- | ------------- |
+| quote-multiple-output-mints | 100 |               |
+| build                       | 100 | 60            |
+| execute                     | 100 | 1             |
+| order                       | 100 | 80            |
+{/* cu:auto end */}
+
 # Solana: Jito Bundles and Transactions
 
 [Jito bundles](/docs/chains/solana/solana-jito-bundles-and-transactions) are groups of up to 5 signed transactions that execute sequentially and atomically in a single slot on Solana Mainnet. A tip to one of the Jito tip accounts is required for inclusion. These methods are available on paid Alchemy plans only.
@@ -263,9 +284,11 @@ For more details, check out the [Compute Units](/docs/reference/compute-units#wh
 {/* cu:auto product="debug" */}
 | Method                        | CU | Throughput CU |
 | ----------------------------- | -- | ------------- |
+| debug\_proofsSyncStatus       | 10 | 5             |
 | debug\_dbAncient              | 40 | 1000          |
 | debug\_dbAncients             | 40 | 1000          |
 | debug\_dbGet                  | 40 | 1000          |
+| debug\_executePayload         | 40 | 1000          |
 | debug\_executionWitness       | 40 | 1000          |
 | debug\_executionWitnessByHash | 40 | 1000          |
 | debug\_getBadBlocks           | 40 | 1000          |
@@ -329,33 +352,32 @@ Similar to the [NFT API](/docs/reference/compute-unit-costs#nft-api), the Embedd
 Similar to the [NFT API](/docs/reference/compute-unit-costs#nft-api), the Gas Manager & Bundler APIs implement "Throughput CU" to count separately toward your applications' throughput!
 
 {/* cu:auto product="gas-manager-bundler" */}
-| Method                                     | CU   | Throughput CU |
-| ------------------------------------------ | ---- | ------------- |
-| debug\_bundler\_clearMempool               | 10   |               |
-| debug\_bundler\_clearState                 | 10   |               |
-| debug\_bundler\_dumpMempool                | 10   |               |
-| debug\_bundler\_dumpPaymasterBalances      | 10   |               |
-| debug\_bundler\_dumpReputation             | 10   |               |
-| debug\_bundler\_getStakeStatus             | 10   |               |
-| debug\_bundler\_sendBundleNow              | 10   |               |
-| debug\_bundler\_setBundlingMode            | 10   |               |
-| debug\_bundler\_setReputation              | 10   |               |
-| eth\_supportedEntryPoints                  | 10   |               |
-| rundler\_getUserOperationGasPrice          | 10   |               |
-| rundler\_maxPriorityFeePerGas              | 10   |               |
-| eth\_getUserOperationByHash                | 20   |               |
-| eth\_getUserOperationReceipt               | 20   |               |
-| rundler\_getUserOperationStatus            | 50   |               |
-| pm\_getPaymasterStubData                   | 250  | 100           |
-| eth\_estimateUserOperationGas              | 500  | 50            |
-| alchemy\_requestFeePayer                   | 1000 | 100           |
-| alchemy\_requestPaymasterAndData           | 1000 | 100           |
-| alchemy\_requestPaymasterTokenQuote        | 1000 | 100           |
-| eth\_sendUserOperation                     | 1000 | 100           |
-| pm\_getPaymasterData                       | 1000 | 100           |
-| rundler\_dropLocalUserOperation            | 1000 |               |
-| alchemy\_requestGasAndPaymasterAndData     | 1250 | 125           |
-| alchemy\_simulateUserOperationAssetChanges | 2500 |               |
+| Method                                 | CU   | Throughput CU |
+| -------------------------------------- | ---- | ------------- |
+| debug\_bundler\_clearMempool           | 10   |               |
+| debug\_bundler\_clearState             | 10   |               |
+| debug\_bundler\_dumpMempool            | 10   |               |
+| debug\_bundler\_dumpPaymasterBalances  | 10   |               |
+| debug\_bundler\_dumpReputation         | 10   |               |
+| debug\_bundler\_getStakeStatus         | 10   |               |
+| debug\_bundler\_sendBundleNow          | 10   |               |
+| debug\_bundler\_setBundlingMode        | 10   |               |
+| debug\_bundler\_setReputation          | 10   |               |
+| eth\_supportedEntryPoints              | 10   |               |
+| rundler\_getUserOperationGasPrice      | 10   |               |
+| rundler\_maxPriorityFeePerGas          | 10   |               |
+| eth\_getUserOperationByHash            | 20   |               |
+| eth\_getUserOperationReceipt           | 20   |               |
+| rundler\_getUserOperationStatus        | 50   |               |
+| pm\_getPaymasterStubData               | 250  | 100           |
+| eth\_estimateUserOperationGas          | 500  | 50            |
+| alchemy\_requestFeePayer               | 1000 | 100           |
+| alchemy\_requestPaymasterAndData       | 1000 | 100           |
+| alchemy\_requestPaymasterTokenQuote    | 1000 | 100           |
+| eth\_sendUserOperation                 | 1000 | 100           |
+| pm\_getPaymasterData                   | 1000 | 100           |
+| rundler\_dropLocalUserOperation        | 1000 |               |
+| alchemy\_requestGasAndPaymasterAndData | 1250 | 125           |
 {/* cu:auto end */}
 
 * When `eth_sendUserOperation` is called with a valid bundler sponsorship header (`x-alchemy-policy-id`), the CU cost is 3000 instead of the standard 1000.
@@ -464,17 +486,6 @@ We want builders to be able to use as much of the NFT API as they need without w
 | arbtrace\_callMany                | 80 | 1000          |
 | arbtrace\_replayBlockTransactions | 80 | 3000          |
 | arbtrace\_replayTransaction       | 80 | 3000          |
-{/* cu:auto end */}
-
-# Transact
-
-{/* cu:auto product="transact" */}
-| Method                              | CU   |
-| ----------------------------------- | ---- |
-| alchemy\_simulateAssetChanges       | 2500 |
-| alchemy\_simulateExecution          | 2500 |
-| alchemy\_simulateAssetChangesBundle | 4500 |
-| alchemy\_simulateExecutionBundle    | 4500 |
 {/* cu:auto end */}
 
 # Transfers API
@@ -702,45 +713,46 @@ On average, a typical byte-priced webhook or WebSocket subscription event is abo
 # Bitcoin: Standard JSON-RPC Methods
 
 {/* cu:auto product="bitcoin" */}
-| Method                | CU |
-| --------------------- | -- |
-| createrawtransaction  | 10 |
-| decoderawtransaction  | 10 |
-| decodescript          | 10 |
-| estimatesmartfee      | 10 |
-| getbestblockhash      | 10 |
-| getblock              | 10 |
-| getblockchaininfo     | 10 |
-| getblockcount         | 10 |
-| getblockfilter        | 10 |
-| getblockhash          | 10 |
-| getblockheader        | 10 |
-| getblockstats         | 10 |
-| getblocktemplate      | 10 |
-| getchaintips          | 10 |
-| getchaintxstats       | 10 |
-| getconnectioncount    | 10 |
-| getdifficulty         | 10 |
-| getindexinfo          | 10 |
-| getmemoryinfo         | 10 |
-| getmempoolancestors   | 10 |
-| getmempooldescendants | 10 |
-| getmempoolentry       | 10 |
-| getmempoolinfo        | 10 |
-| getnetworkhashps      | 10 |
-| getnetworkinfo        | 10 |
-| getrawmempool         | 10 |
-| getrawtransaction     | 10 |
-| gettxout              | 10 |
-| gettxoutproof         | 10 |
-| gettxoutsetinfo       | 10 |
-| sendrawtransaction    | 10 |
-| submitblock           | 10 |
-| submitheader          | 10 |
-| submitpackage         | 10 |
-| testmempoolaccept     | 10 |
-| validateaddress       | 10 |
-| verifymessage         | 10 |
+| Method                | CU | Throughput CU |
+| --------------------- | -- | ------------- |
+| createrawtransaction  | 10 |               |
+| decoderawtransaction  | 10 |               |
+| decodescript          | 10 |               |
+| estimatefee           | 10 |               |
+| estimatesmartfee      | 10 |               |
+| getbestblockhash      | 10 |               |
+| getblock              | 10 | 500           |
+| getblockchaininfo     | 10 |               |
+| getblockcount         | 10 |               |
+| getblockfilter        | 10 |               |
+| getblockhash          | 10 |               |
+| getblockheader        | 10 |               |
+| getblockstats         | 10 |               |
+| getblocktemplate      | 10 |               |
+| getchaintips          | 10 |               |
+| getchaintxstats       | 10 |               |
+| getconnectioncount    | 10 |               |
+| getdifficulty         | 10 |               |
+| getindexinfo          | 10 |               |
+| getmemoryinfo         | 10 |               |
+| getmempoolancestors   | 10 |               |
+| getmempooldescendants | 10 |               |
+| getmempoolentry       | 10 |               |
+| getmempoolinfo        | 10 |               |
+| getnetworkhashps      | 10 |               |
+| getnetworkinfo        | 10 |               |
+| getrawmempool         | 10 |               |
+| getrawtransaction     | 10 |               |
+| gettxout              | 10 |               |
+| gettxoutproof         | 10 |               |
+| gettxoutsetinfo       | 10 |               |
+| sendrawtransaction    | 10 |               |
+| submitblock           | 10 |               |
+| submitheader          | 10 |               |
+| submitpackage         | 10 |               |
+| testmempoolaccept     | 10 |               |
+| validateaddress       | 10 |               |
+| verifymessage         | 10 |               |
 {/* cu:auto end */}
 
 # UTXO REST API Methods
@@ -840,6 +852,7 @@ On average, a typical byte-priced webhook or WebSocket subscription event is abo
 {/* cu:auto product="megaeth" */}
 | Method                  | CU |
 | ----------------------- | -- |
+| eth\_getCodeByHash      | 20 |
 | eth\_getWithdrawalProof | 20 |
 {/* cu:auto end */}
 
@@ -1140,6 +1153,7 @@ On average, a typical byte-priced webhook or WebSocket subscription event is abo
 | /scripthash/\{hash}/txs/chain/\{last\_seen\_txid} | 20 |
 | /scripthash/\{hash}/txs/mempool                   | 20 |
 | /scripthash/\{hash}/utxo                          | 20 |
+| /tx                                               | 20 |
 | /tx/\{txid}                                       | 20 |
 | /tx/\{txid}/hex                                   | 20 |
 | /tx/\{txid}/merkle-proof                          | 20 |
@@ -1468,6 +1482,54 @@ Aptos gRPC [streaming methods](/docs/reference/aptos-grpc-overview) (`aptos.inde
 | protocol.WalletSolidity/ScanShieldedTRC20NotesByIvk          | 20 |
 | protocol.WalletSolidity/ScanShieldedTRC20NotesByOvk          | 20 |
 | protocol.WalletSolidity/TriggerConstantContract              | 20 |
+{/* cu:auto end */}
+
+# Arc: Specific Methods
+
+{/* cu:auto product="arc" */}
+| Method              | CU |
+| ------------------- | -- |
+| arc\_getCertificate | 20 |
+{/* cu:auto end */}
+
+# Tendermint: Standard RPC Methods
+
+{/* cu:auto product="tendermint" */}
+| Method                  | CU |
+| ----------------------- | -- |
+| /abci\_info             | 20 |
+| /abci\_query            | 20 |
+| /block                  | 20 |
+| /block\_by\_hash        | 20 |
+| /block\_results         | 20 |
+| /block\_search          | 20 |
+| /blockchain             | 20 |
+| /broadcast\_tx          | 20 |
+| /broadcast\_tx\_commit  | 20 |
+| /check\_tx              | 20 |
+| /commit                 | 20 |
+| /consensus\_params      | 20 |
+| /consensus\_state       | 20 |
+| /dump\_consensus\_state | 20 |
+| /genesis\_chunked       | 20 |
+| /header                 | 20 |
+| /header\_by\_hash       | 20 |
+| /health                 | 20 |
+| /net\_info              | 20 |
+| /num\_unconfirmed\_txs  | 20 |
+| /status                 | 20 |
+| /tx                     | 20 |
+| /tx\_search             | 20 |
+| /unconfirmed\_txs       | 20 |
+| /validators             | 20 |
+{/* cu:auto end */}
+
+# Alpen: Specific Methods
+
+{/* cu:auto product="alpen" */}
+| Method                | CU |
+| --------------------- | -- |
+| alpen\_getBlockStatus | 20 |
 {/* cu:auto end */}
 
 # Compute unit cost for error codes
