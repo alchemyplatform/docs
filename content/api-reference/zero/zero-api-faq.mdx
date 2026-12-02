@@ -57,6 +57,18 @@ Alchemy supports Zero Interop Zone Mainnet:
 
 No. Transactions are forwarded directly to LayerZero's sequencer, so there's no public mempool. Pending-transaction subscriptions and filters, like `eth_subscribe("newPendingTransactions")` and `eth_newPendingTransactionFilter`, aren't available. Subscribe to new blocks with `eth_subscribe("newHeads")` instead.
 
+## Does Zero have chain-specific methods?
+
+Yes. Besides the standard Ethereum methods, the Zero API includes:
+
+* [`zone_getCommit`](/docs/chains/zero/zero-api-endpoints/zone-get-commit): the commitment and settlement record for a zone block.
+* [`zone_finalizedBeaconHeight`](/docs/chains/zero/zero-api-endpoints/zone-finalized-beacon-height): the last finalized beacon height and the zone's committed and settled heights.
+* [`zone_getBeaconStateRoot`](/docs/chains/zero/zero-api-endpoints/zone-get-beacon-state-root): the block hash and state root of a recent beacon block.
+* [`archive_getCoverage`](/docs/chains/zero/zero-api-endpoints/archive-get-coverage): the range of zone blocks the historical archive serves.
+* [`archive_getReceiptProof`](/docs/chains/zero/zero-api-endpoints/archive-get-receipt-proof): a receipt inclusion proof against a beacon height.
+
+All quantities in these methods are hex strings, like in the standard `eth_*` methods.
+
 ## Are there any differences from Ethereum's JSON-RPC API?
 
 A few methods behave differently on Zero:
