@@ -80,6 +80,13 @@ Not yet. Elysium does not currently expose HyperEVM's HyperCore read precompiles
 
 Use the [Kinetiq Elysium Testnet Explorer](https://elysium.kinetiq.xyz/testnet-explorer) to look up transactions, addresses, tokens, and contracts on Elysium Testnet.
 
+## Did `eth_sendRawTransaction` and `eth_sendRawTransactionSync` change on Elysium?
+
+Elysium is built on Arbitrum Nitro. Starting December 2, 2026, Arbitrum is changing how `eth_sendRawTransaction` and `eth_sendRawTransactionSync` respond, beginning on Arbitrum Sepolia, with mainnets to follow. Alchemy has upgraded Elysium Testnet nodes to Nitro v3.13.0. See [Arbitrum's notice](https://docs.arbitrum.io/notices/transaction-submission-changes-notice) and the [Arbitrum API FAQ](/docs/reference/arbitrum-api-faq) for details.
+
+- [`eth_sendRawTransaction`](/docs/chains/elysium/elysium-api-endpoints/eth-send-raw-transaction) returns the transaction hash when the transaction enters the sequencer's queue. It no longer returns errors that occur at block time, such as a nonce gap or a fee cap below the base fee.
+- [`eth_sendRawTransactionSync`](/docs/chains/elysium/elysium-api-endpoints/eth-send-raw-transaction-sync) returns a receipt as soon as the sequencer executes the transaction. `blockHash` is `0x000…000`. To get the canonical receipt, poll `eth_getTransactionReceipt`.
+
 ## My question isn't here, where can I get help?
 
 If you have any questions or feedback, contact us at support@alchemy.com or open a ticket in the Alchemy Dashboard.
