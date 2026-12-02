@@ -1,0 +1,70 @@
+---
+title: Zero API FAQ
+description: Frequently asked questions about the Zero API
+subtitle: Frequently asked questions about the Zero API
+slug: reference/zero-api-faq
+---
+
+## What is Zero?
+
+Zero is a Layer 1 blockchain built by LayerZero Labs. It uses zero-knowledge proofs to separate transaction execution from verification: block producers execute transactions and generate proofs, and validators verify those proofs instead of re-executing every transaction. Workloads run in parallel execution environments called zones, which share Zero's validator set.
+
+## What is the Zero Interop Zone?
+
+The Zero Interop Zone is Zero's EVM-compatible zone, with chain ID `33002`. It's where you deploy Solidity smart contracts and send transactions using standard Ethereum tooling. Alchemy's Zero endpoint connects to the Interop Zone.
+
+## What is the Zero API?
+
+The Zero API allows you to interact with the Zero Interop Zone through a set of JSON-RPC methods. It supports operations like smart contract deployment, transaction submission, and state reads, so you can integrate Zero into your applications with the same tooling you already use for Ethereum.
+
+## How can I get started using the Zero API?
+
+Follow the [Zero API Quickstart Guide](/docs/reference/zero-api-quickstart).
+
+## Is Zero EVM compatible?
+
+Yes. The Zero Interop Zone is EVM-compatible, so you can deploy Solidity smart contracts and use existing Ethereum development tools like Hardhat, Foundry, viem, ethers.js, and web3.js.
+
+## What API does Zero use?
+
+Zero uses the JSON-RPC API standard, which is widely used across the Ethereum ecosystem. This provides a familiar and efficient interface for building and querying onchain state.
+
+## What is a Zero API key?
+
+When you access the Zero network through Alchemy, you need an API key to send transactions and retrieve data. The API key authenticates your requests to the Zero RPC endpoint.
+
+## Which libraries support Zero?
+
+As an EVM-compatible chain, Zero works with popular Ethereum libraries such as viem, ethers.js, web3.js, and any other client that speaks standard Ethereum JSON-RPC. `viem` doesn't export a Zero chain yet, so define it with `defineChain` as shown in the [quickstart](/docs/reference/zero-api-quickstart).
+
+## What programming languages work with Zero?
+
+Zero supports Solidity for smart contract development thanks to its EVM compatibility. For offchain interactions, you can use JavaScript, TypeScript, Python, Go, Rust, or any other language with a JSON-RPC or Ethereum client library.
+
+## What does Zero use for gas?
+
+Zero uses ZRO as its native gas token. ZRO has 18 decimals, so you can convert balances and fees the same way you would with ETH on Ethereum.
+
+## Which Zero networks does Alchemy support?
+
+Alchemy supports Zero Interop Zone Mainnet:
+
+| Network                   | Chain ID | Alchemy endpoint                                          |
+| ------------------------- | -------- | --------------------------------------------------------- |
+| Zero Interop Zone Mainnet | 33002    | `https://zerointerop-mainnet.g.alchemy.com/v2/{apiKey}` |
+
+## Does Zero have a public mempool?
+
+No. Transactions are forwarded directly to LayerZero's sequencer, so there's no public mempool. Pending-transaction subscriptions and filters, like `eth_subscribe("newPendingTransactions")` and `eth_newPendingTransactionFilter`, aren't available. Subscribe to new blocks with `eth_subscribe("newHeads")` instead.
+
+## Are there any differences from Ethereum's JSON-RPC API?
+
+A few methods behave differently on Zero:
+
+* `eth_getProof` returns Zero's own proof format, not the EIP-1186 Merkle proof format used on Ethereum.
+* Zero has no uncle blocks. The uncle methods, like `eth_getUncleCountByBlockNumber`, return `0` or `null`.
+* `debug_trace*` and `trace_*` methods from the [Debug API](/docs/reference/debug-api-quickstart) and [Trace API](/docs/reference/trace-api-quickstart) are supported for blocks from `19309` onward. Other `debug_*` methods return a method-not-found error.
+
+## My question isn't here, where can I get help?
+
+If you have any questions or feedback, contact us at support@alchemy.com or open a ticket in the Alchemy Dashboard.
