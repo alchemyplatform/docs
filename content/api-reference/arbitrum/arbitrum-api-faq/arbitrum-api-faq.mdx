@@ -29,16 +29,10 @@ Yes! Arbitrum is fully compatible with all Solidity smart contracts and Ethereum
 
 ## Did `eth_sendRawTransaction` and `eth_sendRawTransactionSync` change on Arbitrum?
 
-Yes. Starting December 2, 2026 on testnets, with mainnets to follow, both methods respond sooner. See [Arbitrum's transaction submission changes notice](https://docs.arbitrum.io/notices/transaction-submission-changes-notice) for details.
+Starting December 2, 2026 on testnets, with mainnets to follow, these methods respond sooner. See [Arbitrum's notice](https://docs.arbitrum.io/notices/transaction-submission-changes-notice) for details.
 
-| Method | Before | After |
-| --- | --- | --- |
-| [`eth_sendRawTransaction`](/docs/chains/arbitrum/arbitrum-api-endpoints/eth-send-raw-transaction) | Returns the transaction hash once the block is sealed, or an error. | Returns the transaction hash when the transaction enters the sequencer's queue. Pre-check errors (nonce already used, insufficient funds, fee cap, queue full) are still returned. Errors that occur at block time, such as a nonce gap or a fee cap below the base fee, are no longer returned. |
-| [`eth_sendRawTransactionSync`](/docs/chains/arbitrum/arbitrum-api-endpoints/eth-send-raw-transaction-sync) | Returns the full receipt once the block is sealed. | Returns a receipt as soon as the sequencer executes the transaction. `blockHash` is `0x000…000`. |
-
-- If you treat the `eth_sendRawTransaction` response as "received" and confirm later, no change is needed.
-- If you treat it as "included" or retry based on its errors, switch to `eth_sendRawTransactionSync`.
-- If you need the `blockHash` or the canonical receipt, poll `eth_getTransactionReceipt`. In rare cases, such as a sequencer crash, a receipt returned by `eth_sendRawTransactionSync` can be retracted.
+- [`eth_sendRawTransaction`](/docs/chains/arbitrum/arbitrum-api-endpoints/eth-send-raw-transaction) returns the transaction hash when the transaction enters the sequencer's queue. It no longer returns errors that occur at block time, such as a nonce gap or a fee cap below the base fee.
+- [`eth_sendRawTransactionSync`](/docs/chains/arbitrum/arbitrum-api-endpoints/eth-send-raw-transaction-sync) returns a receipt as soon as the sequencer executes the transaction. `blockHash` is `0x000…000`. To get the canonical receipt, poll `eth_getTransactionReceipt`.
 
 ## How do I add Arbitrum to MetaMask mainnet?
 
