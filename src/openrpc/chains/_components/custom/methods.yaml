@@ -219,7 +219,458 @@ components:
         - code: -32602
           message: Invalid params (height must be >= 1)
 
+    # Zero methods
+    # (Zero is LayerZero's Layer 1. Its EVM-compatible Interop Zone serves
+    # `zone_*` methods for zone block commitments and beacon chain state, and
+    # `archive_*` methods backed by the zone's historical archive.)
+    zone_finalizedBeaconHeight:
+      name: zone_finalizedBeaconHeight
+      summary: Returns the last finalized beacon height and the zone's committed and settled heights at that point.
+      description: >-
+        Returns the last finalized beacon chain height that the node has
+        followed, together with the Interop Zone's committed and settled block
+        heights at that beacon height. All three values come from one snapshot,
+        so they're consistent with each other.
+
+
+        The method takes no parameters. Passing any parameter returns an
+        "invalid params" error.
+      x-compute-units: 20
+      params: []
+      result:
+        name: Finalized beacon height
+        description: The last finalized beacon height and the zone heights recorded in it.
+        schema:
+          title: Finalized beacon height
+          type: object
+          required:
+            - beaconHeight
+            - committedHeight
+            - settledHeight
+          properties:
+            beaconHeight:
+              title: Beacon height
+              description: The last finalized beacon chain height the node has followed.
+              $ref: "../evm/base-types.yaml#/components/schemas/uint"
+            committedHeight:
+              title: Committed height
+              description: The highest zone block height committed as of `beaconHeight`.
+              $ref: "../evm/base-types.yaml#/components/schemas/uint"
+            settledHeight:
+              title: Settled height
+              description: The highest zone block height settled as of `beaconHeight`.
+              $ref: "../evm/base-types.yaml#/components/schemas/uint"
+      examples:
+        - name: zone_finalizedBeaconHeight example
+          params: []
+          result:
+            name: Finalized beacon height
+            value:
+              beaconHeight: "0xd8a75"
+              committedHeight: "0x9fbf"
+              settledHeight: "0x9fbf"
+      errors:
+        - code: -32602
+          message: Invalid params (the method takes no parameters)
+
+    zone_getCommit:
+      name: zone_getCommit
+      summary: Returns the commitment and settlement record for a zone block at a given height.
+      description: >-
+        Returns the block hash, state root, and block commitment of an Interop
+        Zone block, along with the beacon heights at which the block was
+        committed and settled.
+
+
+        `committedAt` and `settledAt` are beacon chain heights.
+        `settledAt` and `settledStateRoot` are `null` until the block is
+        settled.
+
+
+        The commit history starts at zone block `19309` (`0x4b6d`).
+        Requesting an earlier height returns an "invalid params" error whose
+        `data.firstHeight` is the first available height.
+      x-compute-units: 20
+      params:
+        - name: Height
+          required: true
+          description: The zone block height, as a hex-encoded quantity. Must be `0x4b6d` (19309) or higher.
+          schema:
+            $ref: "../evm/base-types.yaml#/components/schemas/uint"
+      result:
+        name: Block commit
+        description: The commitment and settlement record for the requested zone block.
+        schema:
+          title: Block commit
+          type: object
+          required:
+            - height
+            - blockHash
+            - stateRoot
+            - blockCommitment
+            - committedAt
+            - settledAt
+            - settledStateRoot
+          properties:
+            height:
+              title: Height
+              description: The zone block height.
+              $ref: "../evm/base-types.yaml#/components/schemas/uint"
+            blockHash:
+              title: Block hash
+              description: The hash of the zone block.
+              $ref: "../evm/base-types.yaml#/components/schemas/hash32"
+            stateRoot:
+              title: State root
+              description: The state root after the zone block.
+              $ref: "../evm/base-types.yaml#/components/schemas/hash32"
+            blockCommitment:
+              title: Block commitment
+              description: The commitment to the zone block.
+              $ref: "../evm/base-types.yaml#/components/schemas/hash32"
+            committedAt:
+              title: Committed at
+              description: The beacon height that committed the zone block.
+              $ref: "../evm/base-types.yaml#/components/schemas/uint"
+            settledAt:
+              title: Settled at
+              description: The beacon height that settled the zone block, or `null` if the block isn't settled yet.
+              oneOf:
+                - $ref: "../evm/base-types.yaml#/components/schemas/uint"
+                - $ref: "../evm/base-types.yaml#/components/schemas/notFound"
+            settledStateRoot:
+              title: Settled state root
+              description: The state root recorded at settlement, or `null` if the block isn't settled yet.
+              oneOf:
+                - $ref: "../evm/base-types.yaml#/components/schemas/hash32"
+                - $ref: "../evm/base-types.yaml#/components/schemas/notFound"
+      examples:
+        - name: zone_getCommit example
+          params:
+            - name: Height
+              value: "0x61a8"
+          result:
+            name: Block commit
+            value:
+              height: "0x61a8"
+              blockHash: "0x295c3a364dc0f392e8c9593b3f32c863c151972f3991d5131fcc11a405a4eecb"
+              stateRoot: "0x13d71ebbbceee6e5e8fccd2474ca08a288cffaab0015f08b53e933929a25b96b"
+              blockCommitment: "0x7b7a9e4a18111365ba2cec1a23de8039485a8dbd094416be9808f26a79f9bb4a"
+              committedAt: "0x556de"
+              settledAt: "0x556e1"
+              settledStateRoot: "0x13d71ebbbceee6e5e8fccd2474ca08a288cffaab0015f08b53e933929a25b96b"
+      errors:
+        - code: -32602
+          message: "block 1 precedes this node's commit history, which starts at 19309"
+          data:
+            firstHeight: "0x4b6d"
+        - code: -32001
+          message: The block isn't committed, executed, or published yet
+        - code: -32000
+          message: Read failure or timeout
+
+    zone_getBeaconStateRoot:
+      name: zone_getBeaconStateRoot
+      summary: Returns the block hash and state root of a followed beacon block.
+      description: >-
+        Returns the block hash and header state root of a beacon chain block
+        that the node has followed. The values come from the node's own records
+        of the beacon chain, not from its beacon source.
+
+
+        Only recent beacon heights are available: the node keeps roughly the
+        last 48,000 beacon blocks. Requesting an older height returns an
+        "invalid params" error whose `data.firstRetained` is the oldest height
+        still held. Requesting a height above the followed history returns a
+        `-32001` error.
+      x-compute-units: 20
+      params:
+        - name: Beacon height
+          required: true
+          description: The beacon chain height, as a hex-encoded quantity.
+          schema:
+            $ref: "../evm/base-types.yaml#/components/schemas/uint"
+      result:
+        name: Beacon state root
+        description: The block hash and state root of the requested beacon block.
+        schema:
+          title: Beacon state root
+          type: object
+          required:
+            - beaconHeight
+            - blockHash
+            - stateRoot
+          properties:
+            beaconHeight:
+              title: Beacon height
+              description: The beacon chain height.
+              $ref: "../evm/base-types.yaml#/components/schemas/uint"
+            blockHash:
+              title: Block hash
+              description: The hash of the beacon block.
+              $ref: "../evm/base-types.yaml#/components/schemas/hash32"
+            stateRoot:
+              title: State root
+              description: The state root from the beacon block header.
+              $ref: "../evm/base-types.yaml#/components/schemas/hash32"
+      examples:
+        - name: zone_getBeaconStateRoot example
+          params:
+            - name: Beacon height
+              value: "0xd8a75"
+          result:
+            name: Beacon state root
+            value:
+              beaconHeight: "0xd8a75"
+              blockHash: "0x4721e36726edc91fcb858efcd86e95645933d4a1151b505e91fcfb6712b5f513"
+              stateRoot: "0x6f8b9656134e8bfb710bcc163ba9504a52b77febe4b02bc35670bbb134eeafe8"
+      errors:
+        - code: -32001
+          message: The beacon height is above the followed history
+        - code: -32602
+          message: The beacon height is no longer held
+        - code: -32000
+          message: Read failure or timeout
+
+    archive_getCoverage:
+      name: archive_getCoverage
+      summary: Returns the range of zone blocks available from the historical archive.
+      description: >-
+        Returns the published coverage of the Interop Zone historical archive.
+        `earliest` is the first zone block the archive serves, and `head` is
+        the latest published block. `head` is `null` before the archive has
+        published any block.
+      x-compute-units: 20
+      params: []
+      result:
+        name: Archive coverage
+        description: The first and latest zone blocks served by the archive.
+        schema:
+          title: Archive coverage
+          type: object
+          required:
+            - earliest
+            - head
+          properties:
+            earliest:
+              title: Earliest block
+              description: The first zone block number the archive serves.
+              $ref: "../evm/base-types.yaml#/components/schemas/uint"
+            head:
+              title: Head
+              description: The latest published zone block, or `null` before the archive has published any block.
+              oneOf:
+                - title: Published head
+                  type: object
+                  required:
+                    - number
+                    - hash
+                    - stateRoot
+                  properties:
+                    number:
+                      title: Block number
+                      description: The number of the latest published zone block.
+                      $ref: "../evm/base-types.yaml#/components/schemas/uint"
+                    hash:
+                      title: Block hash
+                      description: The hash of the latest published zone block.
+                      $ref: "../evm/base-types.yaml#/components/schemas/hash32"
+                    stateRoot:
+                      title: State root
+                      description: The state root of the latest published zone block.
+                      $ref: "../evm/base-types.yaml#/components/schemas/hash32"
+                - $ref: "../evm/base-types.yaml#/components/schemas/notFound"
+      examples:
+        - name: archive_getCoverage example
+          params: []
+          result:
+            name: Archive coverage
+            value:
+              earliest: "0x4b6d"
+              head:
+                hash: "0xe6b301f65cfaf7ab489ddee7f0039f749db81cb562c03962b409161267cef8cb"
+                number: "0x9fbf"
+                stateRoot: "0x005b057187d2ec393dce3be7685179c26b9d55cda11dc93c281e3f9123f574ad"
+      errors:
+        - code: -32000
+          message: Archive store error
+
+    archive_getReceiptProof:
+      name: archive_getReceiptProof
+      summary: Returns a receipt inclusion proof for transactions in a zone block at a followed beacon height.
+      description: >-
+        Returns a `ZoneReceiptsProof` for the receipts at the given
+        transaction indexes of an Interop Zone block, proven against a followed
+        beacon height.
+
+
+        Use a beacon height at or after the block's `settledAt` value from
+        [`zone_getCommit`](/docs/chains/zero/zero-api-endpoints/zone-get-commit).
+        If the beacon height has been pruned, the "invalid params" error's
+        `data.firstRetained` is the oldest height still held. If the receipt
+        isn't available at that beacon height, the `-32002` error's
+        `data.settledHeight` is the zone's settled height.
+      x-compute-units: 20
+      params:
+        - name: Beacon height
+          required: true
+          description: >-
+            The beacon chain height to prove against, as a hex-encoded quantity.
+            Must be at or after the block's `settledAt` beacon height.
+          schema:
+            $ref: "../evm/base-types.yaml#/components/schemas/uint"
+        - name: Block number
+          required: true
+          description: The zone block number, as a hex-encoded quantity.
+          schema:
+            $ref: "../evm/base-types.yaml#/components/schemas/uint"
+        - name: Transaction index
+          required: true
+          description: The index of the first transaction to prove, as a hex-encoded quantity.
+          schema:
+            $ref: "../evm/base-types.yaml#/components/schemas/uint"
+        - name: Count
+          required: false
+          description: >-
+            The number of receipts to include, starting at the transaction
+            index, as a hex-encoded quantity. When omitted, the proof covers
+            only the receipt at the transaction index.
+          schema:
+            $ref: "../evm/base-types.yaml#/components/schemas/uint"
+      result:
+        name: Zone receipts proof
+        description: The receipts and the proof data linking them to the beacon height.
+        schema:
+          title: ZoneReceiptsProof
+          type: object
+          required:
+            - beaconHeight
+            - blockNumber
+            - settledHeight
+            - roots
+            - receipts
+            - witness
+          properties:
+            beaconHeight:
+              title: Beacon height
+              description: The beacon height the proof is anchored to.
+              $ref: "../evm/base-types.yaml#/components/schemas/uint"
+            blockNumber:
+              title: Block number
+              description: The zone block number.
+              $ref: "../evm/base-types.yaml#/components/schemas/uint"
+            settledHeight:
+              title: Settled height
+              description: The zone's settled height at the beacon height.
+              $ref: "../evm/base-types.yaml#/components/schemas/uint"
+            roots:
+              title: Roots
+              description: The roots the proof commits to.
+              type: object
+              required:
+                - world
+                - airlock
+                - receipts
+              properties:
+                world:
+                  title: World root
+                  $ref: "../evm/base-types.yaml#/components/schemas/hash32"
+                airlock:
+                  title: Airlock root
+                  $ref: "../evm/base-types.yaml#/components/schemas/hash32"
+                receipts:
+                  title: Receipts root
+                  $ref: "../evm/base-types.yaml#/components/schemas/hash32"
+            receipts:
+              title: Receipts
+              description: The proven receipts, one per requested transaction index.
+              type: array
+              items:
+                title: Proven receipt
+                type: object
+                required:
+                  - transactionIndex
+                  - transactionHash
+                  - firstLogIndex
+                  - receipt
+                properties:
+                  transactionIndex:
+                    title: Transaction index
+                    description: The index of the transaction in the zone block.
+                    $ref: "../evm/base-types.yaml#/components/schemas/uint"
+                  transactionHash:
+                    title: Transaction hash
+                    description: The hash of the transaction.
+                    $ref: "../evm/base-types.yaml#/components/schemas/hash32"
+                  firstLogIndex:
+                    title: First log index
+                    description: The block-level index of the receipt's first log.
+                    $ref: "../evm/base-types.yaml#/components/schemas/uint"
+                  receipt:
+                    title: Receipt
+                    description: The RLP-encoded receipt, as hex.
+                    $ref: "../evm/base-types.yaml#/components/schemas/bytes"
+            witness:
+              title: Witness
+              description: The proof witness, as hex-encoded bytes.
+              $ref: "../evm/base-types.yaml#/components/schemas/bytes"
+      errors:
+        - code: -32602
+          message: Invalid params, or the beacon height has been pruned
+        - code: -32002
+          message: The receipt isn't available at this beacon height
+        - code: -32000
+          message: Read failure or timeout
+
     # EVM Methods
+    eth_getRawTransactionByBlockNumberAndIndex:
+      name: eth_getRawTransactionByBlockNumberAndIndex
+      summary: Returns the raw signed transaction at a given index in a block, identified by block number.
+      description: >-
+        Returns the RLP-encoded signed transaction at the given index of the
+        block with the given number, as a hex string.
+      x-compute-units: 20
+      params:
+        - name: Block number
+          required: true
+          description: The block number, as a hex-encoded quantity.
+          schema:
+            $ref: "../evm/base-types.yaml#/components/schemas/uint"
+        - name: Transaction index
+          required: true
+          description: The index of the transaction in the block, as a hex-encoded quantity.
+          schema:
+            $ref: "../evm/base-types.yaml#/components/schemas/uint"
+      result:
+        name: Raw transaction
+        description: The RLP-encoded signed transaction, as a hex string.
+        schema:
+          $ref: "../evm/base-types.yaml#/components/schemas/bytes"
+
+    eth_getRawTransactionByBlockHashAndIndex:
+      name: eth_getRawTransactionByBlockHashAndIndex
+      summary: Returns the raw signed transaction at a given index in a block, identified by block hash.
+      description: >-
+        Returns the RLP-encoded signed transaction at the given index of the
+        block with the given hash, as a hex string.
+      x-compute-units: 20
+      params:
+        - name: Block hash
+          required: true
+          description: The hash of the block.
+          schema:
+            $ref: "../evm/base-types.yaml#/components/schemas/hash32"
+        - name: Transaction index
+          required: true
+          description: The index of the transaction in the block, as a hex-encoded quantity.
+          schema:
+            $ref: "../evm/base-types.yaml#/components/schemas/uint"
+      result:
+        name: Raw transaction
+        description: The RLP-encoded signed transaction, as a hex string.
+        schema:
+          $ref: "../evm/base-types.yaml#/components/schemas/bytes"
+
     # Block methods
     eth_getUncleCountByBlockHash:
       name: eth_getUncleCountByBlockHash
