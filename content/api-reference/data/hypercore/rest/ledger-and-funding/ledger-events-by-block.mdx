@@ -1,0 +1,102 @@
+---
+title: "Ledger updates by block"
+description: "Returns every non-funding ledger event in a block or block range, across all users."
+---
+
+<Markdown src="../../../../shared/preview-notice-beta.mdx" />
+
+# Ledger updates by block
+
+Retrieve non-funding ledger events across all accounts in a block or block range, including deposits, withdrawals, transfers, vault activity, and staking movements.
+
+## Limits and coverage
+
+* Coverage starts at block 744,217,010 on September 27, 2025. Requests entirely below that block return `422`.
+* A range can contain at most 100,000 blocks, counting both endpoints.
+* The default page size is 2,000 records; `limit` can be at most 5,000.
+* Use the returned cursor to retrieve the next page.
+
+For `deposit` and `withdraw` events, `hash` is the Arbitrum bridge transaction hash, not a Hyperliquid transaction hash. Neither `txDetails` nor Hyperliquid's own explorer resolves these hashes. Our `txDetails` response is HTTP `200` with an error that identifies the bridge hash:
+
+```json
+{
+  "type": "error",
+  "message": "not a Hyperliquid L1 transaction hash. Deposits and withdrawals carry the Arbitrum bridge transaction hash in the ledger (allLedgerUpdates, userNonFundingLedgerUpdates): that transaction lives on Arbitrum and cannot be resolved here nor on the Hyperliquid explorer; look it up on an Arbitrum explorer. Only hashes returned by txDetails, userDetails or blockDetails resolve."
+}
+```
+
+See the [production bridge-hash example](/docs/data/hypercore/rest-api/transactions/transaction-details#deposit-and-withdrawal-hashes).
+
+## Request
+
+`POST https://hyperliquid-mainnet.g.alchemy.com/v2/{apiKey}/info`
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `type` | string | Yes | Selects `ledgerEventsByBlock`. |
+| `block` | integer | Conditional | A single block height; use this or a block range. |
+| `startBlock` | integer | Conditional | First block of a range, inclusive. |
+| `endBlock` | integer | Conditional | Last block of a range, inclusive. `endBlock - startBlock + 1` must be at most 100,000. |
+| `users` | string\[] | No | Return events involving these addresses. |
+| `types` | string\[] | No | Return only these event types, such as `deposit`, `withdraw`, `send`, or `spotTransfer`. |
+| `limit` | integer | No | Maximum records in a response. Default 2,000; maximum 5,000. |
+| `cursor` | string | No | Value from the previous response's `X-Next-Cursor` header. |
+
+```json
+{
+  "type": "ledgerEventsByBlock",
+  "block": 1215111405
+}
+```
+
+## Response fields
+
+| Field           | Type      | Description                                                                                               |
+| --------------- | --------- | --------------------------------------------------------------------------------------------------------- |
+| `[]`            | array     | Ledger events in block order.                                                                             |
+| `[].block`      | integer   | Block height that contains the event.                                                                     |
+| `[].time`       | integer   | Millisecond timestamp of the event.                                                                       |
+| `[].hash`       | string    | Transaction hash for the event; an Arbitrum bridge transaction hash for `deposit` and `withdraw`.             |
+| `[].users`      | string\[] | Addresses affected by the event.                                                                          |
+| `[].delta`      | object    | Event payload, in the same format as `userNonFundingLedgerUpdates`. `delta.type` selects the shape.       |
+
+## Response example
+
+This excerpt shows selected records and fields from a production response.
+
+```json
+[
+  {
+    "block": 1215111405,
+    "time": 1794239830944,
+    "hash": "0x656a262cc3d1fbe666e304486d20ed0204bc00125ed51ab80932d17f82d5d5d1",
+    "users": [
+      "0x703f3c82c175bd3c362840e8cb2ccad50a77e695",
+      "0xcc1a4be5746624dfc37700fb45e3b6f17e1077ff"
+    ],
+    "delta": {
+      "type": "send",
+      "user": "0xcc1a4be5746624dfc37700fb45e3b6f17e1077ff",
+      "destination": "0x703f3c82c175bd3c362840e8cb2ccad50a77e695",
+      "sourceDex": "",
+      "destinationDex": "",
+      "token": "USDC",
+      "amount": "17.812059",
+      "usdcValue": "17.812059",
+      "fee": "0.0",
+      "nativeTokenFee": "0.0",
+      "nonce": 1794239830162,
+      "feeToken": ""
+    }
+  }
+]
+```
+
+## Pagination
+
+When `X-Has-More` is `true`, repeat the same request with `cursor` set to the response's `X-Next-Cursor`. Continue until `X-Has-More` is `false`. Treat cursors as opaque.
+
+| Header | Description |
+| --- | --- |
+| `X-Has-More` | Whether another page is available. |
+| `X-Next-Cursor` | Cursor to pass in the next request. |

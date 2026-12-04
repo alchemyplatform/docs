@@ -1,0 +1,76 @@
+---
+title: "User fills"
+description: "Retrieve the most recent fills from current HyperCore node data."
+---
+
+<Markdown src="../../../../shared/preview-notice-beta.mdx" />
+
+# User fills
+
+Retrieve the most recent fills in Hyperliquid's standard `userFills` format.
+
+## Data availability
+
+This request is served from current node data and does not provide extended history. To query older fills over a time range, use [User fills by time](/docs/data/hypercore/rest-api/orders-and-fills/user-fills-by-time).
+
+## Request
+
+`POST https://hyperliquid-mainnet.g.alchemy.com/v2/{apiKey}/info`
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `type` | string | Yes | Selects `userFills`. |
+| `user` | string | Yes | Master or sub-account address. |
+
+```json
+{
+  "type": "userFills",
+  "user": "0xdca93881dc77fbc892f6b5ae2c1781b9eb5c8eed"
+}
+```
+
+## Response fields
+
+| Field              | Type    | Description                                                              |
+| ------------------ | ------- | ------------------------------------------------------------------------ |
+| `[]`               | array   | Most recent fills from current node data.                                            |
+| `[].coin`          | string  | Market name; spot pairs use `@{index}`.                                  |
+| `[].px`            | string  | Fill price.                                                              |
+| `[].sz`            | string  | Fill size.                                                               |
+| `[].side`          | string  | `B` for buy, `A` for sell.                                               |
+| `[].time`          | integer | Millisecond timestamp of the fill.                                       |
+| `[].startPosition` | string  | Position size before the fill.                                           |
+| `[].dir`           | string  | Direction, for example `Open Long` or `Close Short`.                     |
+| `[].closedPnl`     | string  | Realized profit and loss from the fill.                                  |
+| `[].hash`          | string  | Transaction hash of the order that produced the fill.                    |
+| `[].oid`           | integer | Order ID.                                                                |
+| `[].crossed`       | boolean | `true` when the order crossed the spread (taker).                        |
+| `[].fee`           | string  | Fee paid; negative for rebates.                                          |
+| `[].feeToken`      | string  | Token the fee was paid in.                                               |
+| `[].tid`           | integer | Trade ID.                                                                |
+| `[].builderFee`    | string  | Builder fee, present only when the order used a builder code.            |
+
+## Response example
+
+This excerpt shows selected records and fields from a production response.
+
+```json
+[
+  {
+    "coin": "BTC",
+    "px": "63540.0",
+    "sz": "0.00118",
+    "side": "B",
+    "time": 1795063539355,
+    "startPosition": "0.0",
+    "dir": "Open Long",
+    "closedPnl": "0.0",
+    "hash": "0x9434813ac6567a0295ae04491cdde60202870020615998d437fd2c8d855a53ed",
+    "oid": 609884914285,
+    "crossed": true,
+    "tid": 237489617481800,
+    "fee": "0.06238",
+    "feeToken": "USDC"
+  }
+]
+```

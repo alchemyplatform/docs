@@ -1,0 +1,110 @@
+---
+title: "Historical orders"
+description: "Returns a user's recent orders with their latest status."
+---
+
+<Markdown src="../../../../shared/preview-notice-beta.mdx" />
+
+# Historical orders
+
+Retrieve recent indexed orders, with one row per order and its latest indexed status.
+
+## Limits and coverage
+
+* Returns up to 2,000 recent orders.
+* Each order appears once, with its latest indexed status.
+* For currently resting orders, use [Open orders](/docs/data/hypercore/rest-api/orders-and-fills/open-orders).
+
+## Request
+
+`POST https://hyperliquid-mainnet.g.alchemy.com/v2/{apiKey}/info`
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `type` | string | Yes | Selects `historicalOrders`. |
+| `user` | string | Yes | Master or sub-account address. |
+
+```json
+{
+  "type": "historicalOrders",
+  "user": "0xdca93881dc77fbc892f6b5ae2c1781b9eb5c8eed"
+}
+```
+
+## Response fields
+
+| Field                       | Type           | Description                                                          |
+| --------------------------- | -------------- | -------------------------------------------------------------------- |
+| `[]`                        | array          | Orders with their latest status.                                     |
+| `[].order`                  | object         | The order.                                                           |
+| `[].order.coin`             | string         | Market name.                                                         |
+| `[].order.side`             | string         | `B` for buy, `A` for sell.                                           |
+| `[].order.limitPx`          | string         | Limit price.                                                         |
+| `[].order.sz`               | string         | Remaining size.                                                      |
+| `[].order.origSz`           | string         | Original size.                                                       |
+| `[].order.oid`              | integer        | Order ID.                                                            |
+| `[].order.cloid`            | string \| null | Client order ID, if set.                                             |
+| `[].order.timestamp`        | integer        | Millisecond timestamp when the order was placed.                     |
+| `[].order.orderType`        | string         | Order type, for example `Limit` or `Market`.                         |
+| `[].order.tif`              | string \| null | Time in force.                                                       |
+| `[].order.reduceOnly`       | boolean        | `true` for reduce-only orders.                                       |
+| `[].order.isTrigger`        | boolean        | `true` for trigger (TP/SL) orders.                                   |
+| `[].order.triggerPx`        | string         | Trigger price.                                                       |
+| `[].order.triggerCondition` | string         | Trigger condition, or `N/A`.                                         |
+| `[].order.isPositionTpsl`   | boolean        | `true` for position-level TP/SL orders.                              |
+| `[].order.children`         | array          | Child orders, such as attached TP/SL.                                |
+| `[].status`                 | string         | Latest status, for example `open`, `filled`, `canceled`, `triggered`. |
+| `[].statusTimestamp`        | integer        | Millisecond timestamp of the latest status change.                   |
+
+## Response example
+
+This excerpt shows selected records and fields from a production response.
+
+```json
+[
+  {
+    "order": {
+      "coin": "BTC",
+      "side": "B",
+      "limitPx": "66680.0",
+      "sz": "0.0",
+      "origSz": "0.00118",
+      "oid": 609884914285,
+      "orderType": "Limit",
+      "tif": "Ioc",
+      "reduceOnly": false,
+      "isTrigger": false,
+      "triggerPx": "0.0",
+      "triggerCondition": "N/A",
+      "isPositionTpsl": false,
+      "timestamp": 1795063539355,
+      "cloid": null,
+      "children": []
+    },
+    "status": "filled",
+    "statusTimestamp": 1795063539355
+  },
+  {
+    "order": {
+      "coin": "BTC",
+      "side": "A",
+      "limitPx": "50451.0",
+      "sz": "0.0",
+      "origSz": "0.02571",
+      "oid": 605580940316,
+      "orderType": "Market",
+      "tif": "LiquidationMarket",
+      "reduceOnly": true,
+      "isTrigger": false,
+      "triggerPx": "0.0",
+      "triggerCondition": "N/A",
+      "isPositionTpsl": false,
+      "timestamp": 1794704569867,
+      "cloid": null,
+      "children": []
+    },
+    "status": "filled",
+    "statusTimestamp": 1794704569867
+  }
+]
+```
