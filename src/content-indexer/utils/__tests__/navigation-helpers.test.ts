@@ -81,6 +81,46 @@ describe("navigation-helpers", () => {
       expect(getChainNameFromAncestors("chains", [])).toBeUndefined();
     });
 
+    test("uses a nested chain's explicit URL root for its name", () => {
+      const elysium: NavItem = {
+        title: "Elysium",
+        type: "section",
+        children: [],
+        urlPath: "chains/elysium",
+      };
+      const apiGroup: NavItem = {
+        title: "API Reference",
+        type: "section",
+        children: [],
+        urlPath: "chains/elysium/api-reference",
+      };
+      expect(
+        getChainNameFromAncestors("chains", [
+          ethereumAncestor,
+          elysium,
+          apiGroup,
+        ]),
+      ).toBe("Elysium");
+      expect(
+        getChainNameFromAncestors("data", [ethereumAncestor, elysium]),
+      ).toBeUndefined();
+    });
+
+    test.each(["admin-api/apps", "chains/ethereum/api", "/chains/elysium"])(
+      "ignores a URL override that is not a chain root: %s",
+      (urlPath) => {
+        const group: NavItem = {
+          title: "API Reference",
+          type: "section",
+          children: [],
+          urlPath,
+        };
+        expect(
+          getChainNameFromAncestors("chains", [ethereumAncestor, group]),
+        ).toBe("Ethereum");
+      },
+    );
+
     test("returns undefined under a skip-slug grouping section", () => {
       const introduction: NavItem = {
         title: "Introduction",

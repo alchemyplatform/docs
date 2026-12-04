@@ -112,6 +112,7 @@ export const visitSection = (
     type: "section",
     children: [],
     ...(skipSlug && { skipSlug: true }),
+    ...(sectionItem["url-path"] && { urlPath: sectionItem["url-path"] }),
   };
 
   // Update ancestors to include current section (using breadcrumb copy)
