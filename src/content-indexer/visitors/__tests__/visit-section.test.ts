@@ -3,11 +3,63 @@ import { describe, expect, test } from "vitest";
 import { ProcessingContext } from "@/content-indexer/collectors/processing-context.ts";
 import { ContentCache } from "@/content-indexer/core/content-cache.ts";
 import { PathBuilder } from "@/content-indexer/core/path-builder.ts";
+import { openRpcSpecFactory } from "@/content-indexer/utils/test-factories.ts";
 
 import { visitNavigationItem } from "../index.ts";
 import { visitSection } from "../visit-section.ts";
 
 describe("visitSection", () => {
+  test("preserves a nested chain's routes and endpoint search titles", () => {
+    const context = new ProcessingContext("docs");
+    const cache = new ContentCache();
+    cache.setSpec("elysium", {
+      specType: "openrpc",
+      specId: "chains/elysium.json",
+      spec: openRpcSpecFactory({
+        methods: [
+          {
+            name: "eth_chainId",
+            params: [],
+            result: { name: "chainId", schema: { type: "string" } },
+          },
+        ],
+      }),
+    });
+
+    const result = visitSection(
+      {
+        item: {
+          section: "Hyperliquid",
+          contents: [
+            {
+              section: "Elysium",
+              "url-path": "chains/elysium",
+              contents: [
+                { api: "Elysium API Endpoints", "api-name": "elysium" },
+              ],
+            },
+          ],
+        },
+        parentPath: PathBuilder.init("chains"),
+        tab: "chains",
+        contentCache: cache,
+        context,
+        navigationAncestors: [],
+      },
+      visitNavigationItem,
+    );
+
+    expect(Object.keys(result.indexEntries)).toEqual([
+      "chains/elysium/elysium-api-endpoints/eth-chain-id",
+    ]);
+    expect(context.getResults().algoliaRecords).toEqual([
+      expect.objectContaining({
+        title: "eth_chainId - Elysium",
+        breadcrumbs: ["Hyperliquid", "Elysium", "Elysium API Endpoints"],
+      }),
+    ]);
+  });
+
   test("should create section nav item with children", () => {
     const context = new ProcessingContext("docs");
     const cache = new ContentCache();

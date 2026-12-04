@@ -21,6 +21,8 @@ export const createBreadcrumbNavItem = (
  *
  * This helper resolves the enclosing chain name for those API methods so the
  * Algolia search title can be disambiguated as `{methodName} - {chainName}`.
+ * A nested section with an explicit `chains/{slug}` URL root names its own
+ * chain (e.g. Elysium under Hyperliquid). Deeper API groups do not override it.
  * Returns `undefined` for any non-chains tab, or when no ancestor is available.
  */
 export const getChainNameFromAncestors = (
@@ -35,6 +37,14 @@ export const getChainNameFromAncestors = (
   // no chain suffix.
   if (firstAncestor && "skipSlug" in firstAncestor && firstAncestor.skipSlug) {
     return undefined;
+  }
+  for (const ancestor of [...navigationAncestors].reverse()) {
+    if (
+      "urlPath" in ancestor &&
+      /^chains\/[^/]+$/.test(ancestor.urlPath ?? "")
+    ) {
+      return ancestor.title;
+    }
   }
   return firstAncestor?.title;
 };
