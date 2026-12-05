@@ -133,6 +133,122 @@ components:
               excessBlobGas: "0x0"
               parentBeaconBlockRoot: "0x95c4dbd5b19f6fe3cbc3183be85ff4e85ebe75c5b4fc911f1c91e5b7a554a685"
 
+    alchemy_getBlockByTimestamp:
+      name: alchemy_getBlockByTimestamp
+      summary: Returns the block closest to a given timestamp.
+      description: >
+        Returns the block whose timestamp is closest to the timestamp you pass in. The response is
+        the same block object that `eth_getBlockByNumber` returns, so you can use it anywhere you
+        would use a block fetched by number.
+
+
+        **How the block is chosen**
+
+
+        * **Closest block:** returns the block whose timestamp is nearest to the requested time.
+        This block can be before or after the requested time.
+
+        * **Ties:** if two blocks are equally close, returns the earlier block.
+
+        * **Clamping:** a timestamp after the latest block returns the latest block. A timestamp
+        before the genesis block returns the genesis block.
+
+
+        **Timestamp formats**
+
+
+        * Unix time in seconds, for example `1700000000`.
+
+        * Unix time in milliseconds, for example `1700000000000`. Values of `1000000000000` or
+        greater are read as milliseconds.
+
+        * An ISO-8601 date-time string with a time zone, for example `2023-11-14T22:13:20Z` or
+        `2023-11-14T17:13:20-05:00`. Date-only strings and strings without a time zone are rejected.
+
+
+        **Supported networks:** all EVM networks. Non-EVM networks return an `Unsupported method`
+        error.
+
+
+        **Batch requests are not supported yet.** Send each `alchemy_getBlockByTimestamp` call as
+        its own request. A batch that contains this method returns a `-32000` error for each entry.
+      tags:
+        - name: alchemy
+      params:
+        - name: blockByTimestampParams
+          required: true
+          description: An object with the timestamp to look up and whether to include full transaction objects.
+          schema:
+            type: object
+            required:
+              - timestamp
+            additionalProperties: false
+            properties:
+              timestamp:
+                description: >-
+                  The time to find the closest block for. Accepts Unix seconds, Unix milliseconds, or
+                  an ISO-8601 date-time string with a time zone. Must not be negative.
+                oneOf:
+                  - title: Unix seconds or milliseconds
+                    type: integer
+                    minimum: 0
+                  - title: ISO-8601 date-time
+                    type: string
+                    format: date-time
+              includeTransactions:
+                description: >-
+                  If `true`, returns full transaction objects. If `false`, returns only transaction
+                  hashes.
+                type: boolean
+                default: false
+      result:
+        name: Block
+        description: >-
+          The block closest to the requested timestamp, in the same format as `eth_getBlockByNumber`.
+        schema:
+          $ref: "./block.yaml#/components/schemas/Block"
+      errors:
+        - code: -32602
+          message: >-
+            Invalid params. Returned when `timestamp` is missing, negative, or not in a supported
+            format, or when `params` is not shaped as `[{"timestamp": ..., "includeTransactions": ...}]`.
+        - code: -32000
+          message: >-
+            Server error. Returned for batch requests, which are not supported yet, and when the
+            request can't be completed on the selected network.
+      examples:
+        - name: alchemy_getBlockByTimestamp example
+          params:
+            - name: blockByTimestampParams
+              value:
+                timestamp: 1500000000
+                includeTransactions: false
+          result:
+            name: Block
+            value:
+              hash: "0x3d2ba8c1a6dcc76a2a4d4a471146da337b44b36fae177f742b15dd30cfcb28f4"
+              parentHash: "0xe45dfa90ee141805e0fd5fa73546513cf2f1162471b1573c4687ebd9652e4d73"
+              sha3Uncles: "0x1dcc4de8dec75d7aab85b567b6ccd41ad312451b948a7413f0a142fd40d49347"
+              miner: "0x829bd824b016326a401d083b33d092293333a830"
+              stateRoot: "0xe2ea614f5ff2bf49acc99776e99fd9485f5487a6efaba1804c802a60d30a570e"
+              transactionsRoot: "0x67c51ca5b3c5dbcffe4db695d72d57c7fd95084fbffceb81344376d8d84deb34"
+              receiptsRoot: "0x97a79d285313b5e03b3864c27741f9a1546d2264636f2020f7ea9b6a70064ae4"
+              logsBloom: "0x00000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000000000000000000000c00000000000000000000000000008000000000000000000000080000000008000010000000000020000000000000000000800000000000010002000000010000000000000000800000000000000000000000000800101000000000000000000000000000000000000000080000000100200000000000000000000000000020000000010000002000000000000800000000004000000000000000000000000000020000000000000000000000000000000000000000000000000400000000000100000"
+              difficulty: "0x437c622a88c63"
+              number: "0x3d543e"
+              gasLimit: "0x6685bd"
+              gasUsed: "0x33b0b"
+              timestamp: "0x59682eff"
+              extraData: "0xe4b883e5bda9e7a59ee4bb99e9b1bc"
+              mixHash: "0x25b0c2837cf24a013f90fdda2757db76caa6a5b6f1350e978cb300b3524e4886"
+              nonce: "0x841b89380855d31e"
+              size: "0x38f"
+              uncles: []
+              transactions:
+                - "0x76d749230d10c753446718b5d7cc09ebdd414d1abb62a2ae45fce6ef16e9f6ef"
+                - "0x939ba24a496b127ffc5ef817055969a481b556f115122f4320551a7d8c041488"
+                - "0x8148affff40ec6d48181c18d87107a057cea30e380cbf70612c100900b650617"
+
     eth_getBlockTransactionCountByHash:
       name: eth_getBlockTransactionCountByHash
       description: Returns the number of transactions in a block from a block matching the given block hash.
