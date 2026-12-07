@@ -432,6 +432,214 @@ components:
         - code: -32000
           message: Read failure or timeout
 
+    archive_getAddressActivity:
+      name: archive_getAddressActivity
+      summary: Returns a page of historical activity for an address from the zone's historical archive.
+      description: >-
+        Returns the transactions in which an address took part, in canonical
+        order, from the Interop Zone historical archive. Use `kinds` to choose
+        which kinds of activity to include: sending a transaction, receiving
+        one, creating a contract, or emitting a log.
+
+
+        The method takes exactly three positional params: the query object, a
+        cursor, and a page size. Named params aren't supported. To page through
+        results, pass `null` as the cursor for the first page, then pass the
+        `next` value from each response until `next` is `null`.
+
+
+        Block numbers in the query and in the response are JSON numbers, not
+        hex strings. Blocks before `19309` are served from earlier network
+        generations. For those ranges the cursor starts with `generation-v1:`,
+        and it stays opaque.
+      x-compute-units: 60
+      paramStructure: by-position
+      params:
+        - name: Activity query
+          required: true
+          description: The address to look up, the first block to search, and the kinds of activity to include.
+          schema:
+            title: ActivityQuery
+            type: object
+            required:
+              - from
+              - address
+              - kinds
+            properties:
+              from:
+                title: From block
+                description: The first zone block to search, as a JSON number.
+                type: integer
+                minimum: 0
+              address:
+                title: Address
+                description: The address to return activity for.
+                $ref: "../evm/base-types.yaml#/components/schemas/address"
+              kinds:
+                title: Kinds
+                description: The kinds of activity to include.
+                type: array
+                items:
+                  title: Activity kind
+                  type: string
+                  enum:
+                    - Sender
+                    - Recipient
+                    - Creation
+                    - LogEmitter
+        - name: Cursor
+          required: true
+          description: >-
+            Pass `null` for the first page. For each next page, pass the `next`
+            string from the previous response. Treat the cursor as opaque.
+          schema:
+            title: Cursor
+            oneOf:
+              - title: Page cursor
+                type: string
+              - title: First page
+                type: "null"
+        - name: Limit
+          required: true
+          description: >-
+            The maximum number of items to return in this page, as a JSON number
+            (not hex). Must be between 1 and 10000.
+          schema:
+            title: Limit
+            type: integer
+            minimum: 1
+            maximum: 10000
+      result:
+        name: Address activity page
+        description: One page of activity entries, the archive head, and the cursor for the next page.
+        schema:
+          title: Address activity page
+          type: object
+          required:
+            - head
+            - items
+            - next
+          properties:
+            head:
+              title: Head
+              description: The archive head at the time of the query.
+              type: object
+              required:
+                - hash
+                - number
+              properties:
+                hash:
+                  title: Block hash
+                  description: The hash of the archive head block.
+                  $ref: "../evm/base-types.yaml#/components/schemas/hash32"
+                number:
+                  title: Block number
+                  description: The number of the archive head block, as a JSON number.
+                  type: integer
+                  minimum: 0
+            items:
+              title: Items
+              description: The activity entries in this page, in canonical order.
+              type: array
+              items:
+                title: Activity entry
+                type: object
+                required:
+                  - item
+                  - kind
+                  - position
+                  - transaction_hash
+                properties:
+                  item:
+                    title: Item
+                    description: The item index the archive reports for this entry.
+                    type: integer
+                    minimum: 0
+                  kind:
+                    title: Kind
+                    description: The kind of activity.
+                    type: string
+                    enum:
+                      - Sender
+                      - Recipient
+                      - Creation
+                      - LogEmitter
+                  position:
+                    title: Position
+                    description: Where the activity happened.
+                    type: object
+                    required:
+                      - block
+                      - transaction
+                    properties:
+                      block:
+                        title: Block number
+                        description: The zone block number, as a JSON number.
+                        type: integer
+                        minimum: 0
+                      transaction:
+                        title: Transaction index
+                        description: The index of the transaction in the block, as a JSON number.
+                        type: integer
+                        minimum: 0
+                  transaction_hash:
+                    title: Transaction hash
+                    description: The hash of the transaction.
+                    $ref: "../evm/base-types.yaml#/components/schemas/hash32"
+            next:
+              title: Next cursor
+              description: >-
+                The cursor for the next page, or `null` on the last page or when there
+                are no results.
+              oneOf:
+                - title: Page cursor
+                  type: string
+                - title: Last page
+                  type: "null"
+      examples:
+        - name: archive_getAddressActivity example
+          params:
+            - name: Activity query
+              value:
+                from: 58000
+                address: "0x339d413ccefd986b1b3647a9cfa9cbbe70a30749"
+                kinds:
+                  - Sender
+                  - Recipient
+            - name: Cursor
+              value: null
+            - name: Limit
+              value: 2
+          result:
+            name: Address activity page
+            value:
+              head:
+                hash: "0x303858f3175625a0b752d2c00f9cb0991067f6876a75e950c5416b8aa9071e59"
+                number: 58965
+              items:
+                - item: 0
+                  kind: Sender
+                  position:
+                    block: 58004
+                    transaction: 0
+                  transaction_hash: "0x7deccced27ae9c8a3246dc23da72763c85ed3772e55f5d35b5ad48e0c5df3ccf"
+                - item: 0
+                  kind: Sender
+                  position:
+                    block: 58005
+                    transaction: 0
+                  transaction_hash: "0x186cc822f6bffdcd398f339784bb7479e1f237dc0ba15590cc363ce3cce949fb"
+              next: "0120aef785b52925c4b930c5b983f27a620bcce24f6b081a5b47911036deba4044c720856d46674ff7c7ddd68531787866811cccf438ca92066a0b50fb1a72861253dcd5cc0395c50304"
+      errors:
+        - code: -32602
+          message: Invalid params, including a `limit` of 0 or named (object) params
+        - code: -32000
+          message: Invalid frozen scan range or page limit (returned when `limit` is above 10000)
+        - code: -32001
+          message: Archive coverage unavailable for the requested range
+        - code: -32005
+          message: Limit exceeded or the archive is busy
+
     archive_getCoverage:
       name: archive_getCoverage
       summary: Returns the range of zone blocks available from the historical archive.
@@ -494,6 +702,299 @@ components:
       errors:
         - code: -32000
           message: Archive store error
+
+    archive_getLogs:
+      name: archive_getLogs
+      summary: Returns a page of historical logs that match a filter from the zone's historical archive.
+      description: >-
+        Returns logs that match an address and topic filter, in canonical
+        order, from the Interop Zone historical archive. Each log includes its
+        block, transaction, and log position, plus the transaction hash.
+
+
+        The method takes exactly three positional params: the query object, a
+        cursor, and a page size. Named params aren't supported. To page through
+        results, pass `null` as the cursor for the first page, then pass the
+        `next` value from each response until `next` is `null`.
+
+
+        Block numbers in the query and in the response are JSON numbers, not
+        hex strings. Blocks before `19309` are served from earlier network
+        generations. For those ranges the cursor starts with `generation-v1:`,
+        and it stays opaque.
+
+
+        Each log's `data` is currently returned as an array of byte values
+        (0 to 255), not as a hex string.
+      x-compute-units: 60
+      paramStructure: by-position
+      params:
+        - name: Log query
+          required: true
+          description: The block range, addresses, and topics to match.
+          schema:
+            title: LogQuery
+            type: object
+            required:
+              - from
+              - addresses
+              - topics
+            properties:
+              from:
+                title: From block
+                description: The first zone block to search, as a JSON number.
+                type: integer
+                minimum: 0
+              to:
+                title: To block
+                description: The last zone block to search, as a JSON number.
+                type: integer
+                minimum: 0
+              addresses:
+                title: Addresses
+                description: The contract addresses to match. Pass `[]` to match any address.
+                type: array
+                items:
+                  $ref: "../evm/base-types.yaml#/components/schemas/address"
+              topics:
+                title: Topics
+                description: >-
+                  An array of topic-hash arrays. Pass `[]` to match any topics.
+                  For example, `[["0x61ed…318a"]]` matches logs whose first topic
+                  is that hash.
+                type: array
+                items:
+                  title: Topic set
+                  type: array
+                  items:
+                    $ref: "../evm/base-types.yaml#/components/schemas/hash32"
+        - name: Cursor
+          required: true
+          description: >-
+            Pass `null` for the first page. For each next page, pass the `next`
+            string from the previous response. Treat the cursor as opaque.
+          schema:
+            title: Cursor
+            oneOf:
+              - title: Page cursor
+                type: string
+              - title: First page
+                type: "null"
+        - name: Limit
+          required: true
+          description: >-
+            The maximum number of items to return in this page, as a JSON number
+            (not hex). Must be between 1 and 10000.
+          schema:
+            title: Limit
+            type: integer
+            minimum: 1
+            maximum: 10000
+      result:
+        name: Log page
+        description: One page of logs, the archive head, and the cursor for the next page.
+        schema:
+          title: Log page
+          type: object
+          required:
+            - head
+            - items
+            - next
+          properties:
+            head:
+              title: Head
+              description: The archive head at the time of the query.
+              type: object
+              required:
+                - hash
+                - number
+              properties:
+                hash:
+                  title: Block hash
+                  description: The hash of the archive head block.
+                  $ref: "../evm/base-types.yaml#/components/schemas/hash32"
+                number:
+                  title: Block number
+                  description: The number of the archive head block, as a JSON number.
+                  type: integer
+                  minimum: 0
+            items:
+              title: Items
+              description: The logs in this page, in canonical order.
+              type: array
+              items:
+                title: Log
+                type: object
+                required:
+                  - address
+                  - data
+                  - position
+                  - topics
+                  - transaction_hash
+                properties:
+                  address:
+                    title: Address
+                    description: The address of the contract that emitted the log.
+                    $ref: "../evm/base-types.yaml#/components/schemas/address"
+                  data:
+                    title: Data
+                    description: The log data, as an array of byte values (0 to 255).
+                    type: array
+                    items:
+                      type: integer
+                      minimum: 0
+                      maximum: 255
+                  position:
+                    title: Position
+                    description: Where the log sits in the chain.
+                    type: object
+                    required:
+                      - block
+                      - transaction
+                      - log
+                    properties:
+                      block:
+                        title: Block number
+                        description: The zone block number, as a JSON number.
+                        type: integer
+                        minimum: 0
+                      transaction:
+                        title: Transaction index
+                        description: The index of the transaction in the block, as a JSON number.
+                        type: integer
+                        minimum: 0
+                      log:
+                        title: Log index
+                        description: The index of the log, as a JSON number.
+                        type: integer
+                        minimum: 0
+                  topics:
+                    title: Topics
+                    description: The log topics.
+                    type: array
+                    items:
+                      $ref: "../evm/base-types.yaml#/components/schemas/hash32"
+                  transaction_hash:
+                    title: Transaction hash
+                    description: The hash of the transaction that emitted the log.
+                    $ref: "../evm/base-types.yaml#/components/schemas/hash32"
+            next:
+              title: Next cursor
+              description: >-
+                The cursor for the next page, or `null` on the last page or when there
+                are no results.
+              oneOf:
+                - title: Page cursor
+                  type: string
+                - title: Last page
+                  type: "null"
+      examples:
+        - name: archive_getLogs example
+          params:
+            - name: Log query
+              value:
+                from: 58880
+                to: 58910
+                addresses:
+                  - "0x981297a0fea89a7039da76d38a2dc474671b755b"
+                topics:
+                  - - "0x61ed099e74a97a1d7f8bb0952a88ca8b7b8ebd00c126ea04671f92a81213318a"
+            - name: Cursor
+              value: null
+            - name: Limit
+              value: 1
+          result:
+            name: Log page
+            value:
+              head:
+                hash: "0x303858f3175625a0b752d2c00f9cb0991067f6876a75e950c5416b8aa9071e59"
+                number: 58965
+              items:
+                - address: "0x981297a0fea89a7039da76d38a2dc474671b755b"
+                  data:
+                    [
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      236,
+                      189,
+                      155,
+                      70,
+                      187,
+                      217,
+                      230,
+                      46,
+                      161,
+                      50,
+                      18,
+                      41,
+                      79,
+                      171,
+                      12,
+                      254,
+                      97,
+                      194,
+                      62,
+                      219,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      5,
+                      14,
+                      191,
+                      12,
+                      188,
+                      7,
+                      199,
+                      253,
+                    ]
+                  position:
+                    block: 58906
+                    log: 1
+                    transaction: 0
+                  topics:
+                    - "0x61ed099e74a97a1d7f8bb0952a88ca8b7b8ebd00c126ea04671f92a81213318a"
+                  transaction_hash: "0xba896317b5e46d311ff55ed69ff13197b4ad219748df59ce31239e3941084cb2"
+              next: null
+      errors:
+        - code: -32602
+          message: Invalid params, including a `limit` of 0 or named (object) params
+        - code: -32000
+          message: Invalid frozen scan range or page limit (returned when `limit` is above 10000)
+        - code: -32001
+          message: Archive coverage unavailable for the requested range
+        - code: -32005
+          message: Limit exceeded or the archive is busy
 
     archive_getReceiptProof:
       name: archive_getReceiptProof
