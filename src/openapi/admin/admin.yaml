@@ -422,11 +422,13 @@ paths:
     get:
       summary: Get Team Limits
       description: |
-        Returns your team's gas sponsorship limit and current usage for this month. Use it to check how much sponsorship balance you have left, for example to alert before you run out.
+        Returns your team's gas sponsorship limit and current usage. Use it to check how much sponsorship balance you have left, for example to alert before you run out.
 
         Your remaining balance is `maxUsd` - `minedUsd` - `pendingUsd`.
 
         If your team belongs to an [organization](/docs/dashboard-organizations), the values cover the whole organization.
+
+        Any team can call this endpoint; no allowlisting is required.
 
         <Note title="Header Access Token">
           To call this endpoint, you must use your [access token](/docs/how-to-create-access-keys) in the [authorization header](/docs/how-to-use-api-keys-in-http-headers) of the API request.
@@ -454,7 +456,7 @@ paths:
                         properties:
                           minedUsd:
                             type: number
-                            description: Sponsored gas already mined onchain this month, in USD.
+                            description: Sponsored gas already mined onchain, in USD.
                           pendingUsd:
                             type: number
                             description: Sponsorships signed but not yet mined, in USD. These count against your limit as soon as they're signed.
@@ -463,10 +465,10 @@ paths:
                             description: Your sponsorship limit, in USD.
                           creditUsd:
                             type: number
-                            description: Gas sponsorship credit applied to your team, in USD.
+                            description: Credit amount, in USD.
                           hasOpenInvoice:
                             type: boolean
-                            description: Whether your team has an unpaid gas sponsorship invoice.
+                            description: Whether there is an open invoice.
                       teamNetworkLimits:
                         type: array
                         description: Per-network limits and usage, in each network's native token.
@@ -475,16 +477,16 @@ paths:
                           properties:
                             network:
                               type: string
-                              description: Network name.
+                              description: Network identifier.
                             chainId:
                               type: string
                               description: Chain ID of the network.
                             currency:
                               type: string
-                              description: Native token symbol for the network.
+                              description: Currency of the native token amounts for this network.
                             minedNativeToken:
                               type: string
-                              description: Sponsored gas already mined onchain this month, in the native token.
+                              description: Sponsored gas already mined onchain, in the native token.
                             pendingNativeToken:
                               type: string
                               description: Sponsorships signed but not yet mined, in the native token.
