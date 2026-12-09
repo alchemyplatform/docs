@@ -1,296 +1,189 @@
 ---
 title: "Trading API quickstart"
-description: "Find token pools, chart OHLCV, page through trades, and read wallet PnL."
+description: "Find token pools, chart OHLCV, page through trades, and read wallet PnL and DeFi positions."
 ---
 
 <Markdown src="../../shared/preview-notice-trading-beta.mdx" />
 
-Find USDC pools on Ethereum, prepare an hourly chart, read recent trades, and read wallet profit and loss.
+Find USDC pools on Ethereum, read recent candles and trades, and read a wallet's profit and loss and DeFi positions.
 
-Replace `YOUR_API_KEY` in each cURL command. For TypeScript, use Node.js 22 with TypeScript and `tsx` installed. Copy the TypeScript blocks in order into `trading-quickstart.mts` and run `npx tsx trading-quickstart.mts`.
+Replace `YOUR_API_KEY` in each cURL command. Send it in the `Authorization: Bearer` header; request paths never carry it. For TypeScript, use Node.js 22 with `tsx` installed. Copy the TypeScript blocks in order into `trading-quickstart.mts` and run `npx tsx trading-quickstart.mts`.
 
 <Steps>
   <Step title="Get an API key">
 
-Create or select an app in the [Alchemy Dashboard](https://dashboard.alchemy.com/) and copy its API key.
+Create or select an app in the [Alchemy Dashboard](https://dashboard.alchemy.com/) and copy its API key. The `get` helper sends it, returns the response's `data`, and retries rate limits (`429`) after `Retry-After`.
 
 ```typescript
-export {};
-
 const apiKey = "YOUR_API_KEY";
-const base = "https://api.g.alchemy.com/trading/v1/" + encodeURIComponent(apiKey);
-const token = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
+const base = "https://api.g.alchemy.com/trading/v1";
+const usdc = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
 const wallet = "0x8e92d28216ac924bbf01f2e7fe4fffd575ec3f17";
 
-async function sleep(ms: number): Promise<void> {
-  while (ms > 0) {
-    // Respect Node's maximum timer duration without shortening the wait.
-    const chunk = Math.min(ms, 2_147_483_647);
-    await new Promise<void>((resolve) => setTimeout(resolve, chunk));
-    ms -= chunk;
-  }
-}
-
-async function request<T>(path: string, query: Record<string, string> = {}): Promise<T> {
-  const url = new URL(base + path);
-  url.search = new URLSearchParams(query).toString();
-  for (let attempt = 0; attempt <= 5; attempt++) {
-    const response = await fetch(url);
-    const body = await response.text();
-    if (response.ok) {
-      return JSON.parse(body) as T;
+async function get(path: string, query: Record<string, string> = {}): Promise<any> {
+  const url = `${base}${path}?${new URLSearchParams(query)}`;
+  for (let attempt = 1; ; attempt++) {
+    const response = await fetch(url, { headers: { Authorization: `Bearer ${apiKey}` } });
+    if (response.status === 429 && attempt < 5) {
+      const seconds = Number(response.headers.get("retry-after")) || attempt;
+      await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+      continue;
     }
-    const retryable = response.status === 429 || response.status === 503;
-    if (!retryable || attempt === 5) {
-      throw new Error("HTTP " + response.status + ": " + body);
-    }
-    const retryAfter = response.headers.get("retry-after");
-    let serverDelay = 0;
-    if (retryAfter !== null) {
-      const value = retryAfter.trim();
-      const parsed = /^\d+$/.test(value)
-        ? Number(value) * 1000
-        : Date.parse(value) - Date.now();
-      if (Number.isFinite(parsed)) {
-        serverDelay = Math.max(0, parsed);
-      }
-    }
-    await sleep(Math.max(1000 * 2 ** attempt, serverDelay));
+    const body = await response.json();
+    if (!response.ok) throw new Error(`HTTP ${response.status}: ${JSON.stringify(body)}`);
+    return body.data;
   }
-  throw new Error("Retry limit reached.");
 }
-
-interface Page<T> {
-  data: T[];
-  pageKey: string | null;
-}
-
-function nextKey(value: unknown, seen: Set<string>): string | null {
-  if (value === null) {
-    return null;
-  }
-  if (typeof value !== "string" || value.length === 0 || seen.has(value)) {
-    throw new Error("Missing, invalid, or repeated pageKey.");
-  }
-  seen.add(value);
-  return value;
-}
-
-console.log("API key configured");
 ```
 
   </Step>
   <Step title="Find USDC pools on Ethereum">
 
-Read the first page of pools for USDC. Pool pages contain up to 20 entries. Use the returned `pageKey` to continue with the same filters.
+Pools come 20 per page. A pool's `id` is `{network}:{poolId}`; use the part after the network for pool calls such as `GET /pools/{network}/{poolId}`.
 
 <CodeGroup>
 
 ```bash
-curl --request GET \
-  --url 'https://api.g.alchemy.com/trading/v1/YOUR_API_KEY/tokens/eth-mainnet/0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48/pools'
+curl 'https://api.g.alchemy.com/trading/v1/tokens/eth-mainnet/0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48/pools' \
+  --header 'Authorization: Bearer YOUR_API_KEY'
 ```
 
 ```typescript
-interface Pool {
-  network: string;
-  poolAddress: string;
-}
-const pools = await request<Page<Pool>>("/tokens/eth-mainnet/" + token + "/pools");
-console.log(JSON.stringify(pools.data.map(({ network, poolAddress }) => ({ network, poolAddress })), null, 2));
+const { pools } = await get(`/tokens/eth-mainnet/${usdc}/pools`);
+for (const pool of pools.slice(0, 3)) console.log(pool.id, pool.name);
 ```
 
 </CodeGroup>
 
-Use a returned pool address for pool-scoped calls. For token market data, request `GET /tokens/{network}/{tokenAddress}`; `include=topPools` adds pool references.
+```text
+eth-mainnet:0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640 WETH / USDC 0.05%
+eth-mainnet:0xbebc44782c7db0a1a60cb6fe97d0b483032ff1c7 DAI / USDC / USDT
+eth-mainnet:0x8ad599c3a0ff1de082011efddc58f1908eb6e6d8 USDC / WETH 0.3%
+```
 
   </Step>
-  <Step title="Prepare hourly token OHLCV">
+  <Step title="Read hourly candles">
 
-Request up to 24 hourly entries before a given time. Entries are sorted ascending and use ISO 8601 timestamps. Preserve missing intervals as chart gaps. Keep decimal strings for calculations.
+With only `interval`, you get the latest 100 candles, oldest first. Add `limit` (up to 1000) for more, or `to` for candles before a time. Each `timestamp` is in Unix seconds, and prices are decimal strings. Empty intervals are omitted, so leave gaps when charting.
 
 <CodeGroup>
 
 ```bash
-curl --get \
-  --url 'https://api.g.alchemy.com/trading/v1/YOUR_API_KEY/tokens/eth-mainnet/0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48/ohlcv' \
-  --data-urlencode 'interval=1h' \
-  --data-urlencode 'to=2026-11-12T20:00:00Z' \
-  --data-urlencode 'limit=24'
+curl 'https://api.g.alchemy.com/trading/v1/tokens/eth-mainnet/0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48/ohlcv?interval=1h' \
+  --header 'Authorization: Bearer YOUR_API_KEY'
 ```
 
 ```typescript
-interface OHLCV {
-  network: string;
-  timestamp: string;
-  open: string | null;
-  high: string | null;
-  low: string | null;
-  close: string | null;
-  volumeUsd: string | null;
+const { ohlcv } = await get(`/tokens/eth-mainnet/${usdc}/ohlcv`, { interval: "1h" });
+for (const candle of ohlcv.slice(-3)) {
+  console.log(new Date(candle.timestamp * 1000).toISOString(), candle.close);
 }
-interface TokenRef {
-  network: string;
-  tokenAddress: string;
-}
-const to = new Date().toISOString();
-const from = new Date(Date.parse(to) - 24 * 60 * 60 * 1000).toISOString();
-const ohlcv = await request<{ data: { baseToken: TokenRef; quoteToken: TokenRef; ohlcv: OHLCV[] } }>(
-  "/tokens/eth-mainnet/" + token + "/ohlcv",
-  { interval: "1h", to, limit: "24" },
-);
-const sorted = [...ohlcv.data.ohlcv].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
-const chartPoints: { timestamp: string; close: string | null }[] = [];
-for (const entry of sorted) {
-  const previous = chartPoints.at(-1);
-  if (previous) {
-    for (let gap = Date.parse(previous.timestamp) + 3_600_000; gap < Date.parse(entry.timestamp); gap += 3_600_000) {
-      chartPoints.push({ timestamp: new Date(gap).toISOString(), close: null });
-    }
-  }
-  chartPoints.push({ timestamp: entry.timestamp, close: entry.close });
-}
-console.log(JSON.stringify(chartPoints, null, 2));
 ```
 
 </CodeGroup>
 
-Example chart output:
-
-```json
-[
-  {
-    "timestamp": "2026-11-12T05:00:00.000Z",
-    "close": "0.9996485018430129"
-  },
-  {
-    "timestamp": "2026-11-12T06:00:00.000Z",
-    "close": "0.9994207408728889"
-  }
-]
+```text
+2026-12-09T17:00:00.000Z 1.00014112155915
+2026-12-09T18:00:00.000Z 0.9998027244476909
+2026-12-09T19:00:00.000Z 0.9974663860492858
 ```
-
-A `null` close in the derived chart marks a gap or an unknown close.
 
   </Step>
   <Step title="Page through recent trades">
 
-Provide `from` and `to` together, with a maximum window of exactly 30 days. Keep the same range and filters while paging. `pageSize` defaults to 100 and accepts up to 300.
+Without `from` and `to`, you get the newest trades, 100 per page. Pass the returned `pageKey` to continue, and stop when it's `null`. For a time window, add `from` and `to` (at most 30 days apart); `pageSize` accepts up to 300.
 
 <CodeGroup>
 
 ```bash
-curl --get \
-  --url 'https://api.g.alchemy.com/trading/v1/YOUR_API_KEY/tokens/eth-mainnet/0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48/trades' \
-  --data-urlencode 'from=2026-11-11T20:00:00Z' \
-  --data-urlencode 'to=2026-11-12T20:00:00Z'
+curl 'https://api.g.alchemy.com/trading/v1/tokens/eth-mainnet/0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48/trades' \
+  --header 'Authorization: Bearer YOUR_API_KEY'
 ```
 
 ```typescript
-interface Trade {
-  network: string;
-  id: string;
-  txHash: string;
-  timestamp: string;
-  volumeUsd: string | null;
-}
-const seen = new Set<string>();
 let pageKey: string | null = null;
-do {
-  const query: Record<string, string> = { from, to };
-  if (pageKey !== null) {
-    query.pageKey = pageKey;
-  }
-  const page = await request<Page<Trade>>("/tokens/eth-mainnet/" + token + "/trades", query);
-  console.log(JSON.stringify(page, null, 2));
-  pageKey = nextKey(page.pageKey, seen);
-} while (pageKey !== null);
+for (let pages = 0; pages < 3; pages++) {
+  const page = await get(`/tokens/eth-mainnet/${usdc}/trades`, pageKey ? { pageKey } : {});
+  console.log(page.trades.length, "trades, newest at", page.trades[0]?.timestamp);
+  pageKey = page.pageKey;
+  if (!pageKey) break;
+}
 ```
 
 </CodeGroup>
 
-Example trade, projected to the fields used above:
-
-```json
-{
-  "network": "eth-mainnet",
-  "id": "eth-mainnet:0xfa6ee970a2c43225db7aa11db320308638f36c6f1a8f4192a29fe3c26024ce63:839",
-  "txHash": "0xfa6ee970a2c43225db7aa11db320308638f36c6f1a8f4192a29fe3c26024ce63",
-  "timestamp": "2026-11-12T19:00:11Z",
-  "volumeUsd": "2098.74644822369"
-}
+```text
+100 trades, newest at 2026-12-09T19:08:35Z
+100 trades, newest at 2026-12-09T19:07:59Z
+100 trades, newest at 2026-12-09T19:07:35Z
 ```
+
+A trade's `id` is `{network}:{txHash}:{logIndex}`, unique per swap.
 
   </Step>
   <Step title="Read lifetime wallet PnL">
 
-`networks` is required. Use only EVM networks, or `solana-mainnet` alone. Pagination applies to token rows; pass the returned `pageKey` unchanged with the same filters to continue.
+`networks` is required: a comma-separated list of EVM networks, or `solana-mainnet` alone. PnL uses the average-cost method.
 
 <CodeGroup>
 
 ```bash
-curl --get \
-  --url 'https://api.g.alchemy.com/trading/v1/YOUR_API_KEY/wallets/0x8e92d28216ac924bbf01f2e7fe4fffd575ec3f17/pnl' \
-  --data-urlencode 'networks=eth-mainnet'
+curl 'https://api.g.alchemy.com/trading/v1/wallets/0x8e92d28216ac924bbf01f2e7fe4fffd575ec3f17/pnl?networks=eth-mainnet' \
+  --header 'Authorization: Bearer YOUR_API_KEY'
 ```
 
 ```typescript
-interface PnlResult {
-  data: {
-    methodology: "average_cost";
-    realizedPnlUsd: string | null;
-    unrealizedPnlUsd: string | null;
-    byNetwork: {
-      network: string;
-      realizedPnlUsd: string | null;
-      unrealizedPnlUsd: string | null;
-    }[];
-  };
-  pageKey: string | null;
-}
-const pnl = await request<PnlResult>("/wallets/" + wallet + "/pnl", { networks: "eth-mainnet" });
-console.log(JSON.stringify({
-  methodology: pnl.data.methodology,
-  realizedPnlUsd: pnl.data.realizedPnlUsd,
-  unrealizedPnlUsd: pnl.data.unrealizedPnlUsd,
-  byNetwork: pnl.data.byNetwork,
-}, null, 2));
+const pnl = await get(`/wallets/${wallet}/pnl`, { networks: "eth-mainnet" });
+console.log("realized", pnl.realizedPnlUsd, "unrealized", pnl.unrealizedPnlUsd);
 ```
 
 </CodeGroup>
 
-Example output:
+```text
+realized 753781.0517567042 unrealized -139972.99181784017
+```
 
-```json
-{
-  "methodology": "average_cost",
-  "realizedPnlUsd": "307281.7738573944",
-  "unrealizedPnlUsd": "-32173.192627546752",
-  "byNetwork": [
-    {
-      "network": "eth-mainnet",
-      "realizedPnlUsd": "307281.7738573944",
-      "unrealizedPnlUsd": "-32173.192627546752"
-    }
-  ]
+  </Step>
+  <Step title="Read wallet DeFi positions">
+
+List a wallet's positions in DeFi protocols: deposits, loans, liquidity, staking, and rewards. `networks` takes EVM networks. A loan's `valueUsd` is positive and is debt. This step uses a wallet with lending and staking positions.
+
+<CodeGroup>
+
+```bash
+curl 'https://api.g.alchemy.com/trading/v1/wallets/0x176f3dab24a159341c0509bb36b833e7fdd0a132/defi-positions?networks=eth-mainnet' \
+  --header 'Authorization: Bearer YOUR_API_KEY'
+```
+
+```typescript
+const defiWallet = "0x176f3dab24a159341c0509bb36b833e7fdd0a132";
+const { positions } = await get(`/wallets/${defiWallet}/defi-positions`, { networks: "eth-mainnet" });
+for (const p of positions.slice(0, 3)) {
+  console.log(p.dapp?.id, p.positionType, p.token.symbol, p.quantity, p.valueUsd);
 }
+```
+
+</CodeGroup>
+
+```text
+aave-pool-v3 deposit USDC 451846114.046484 451805447.8962198
+spark staked USDS 50000000.000000000000000000 50000000
+spark reward SPK 5987677.905319183600000000 71647.50118127359
 ```
 
   </Step>
   <Step title="Handle errors">
 
-The helper retries `429` and `503` up to five times. It honors `Retry-After` seconds or dates and uses exponential backoff. Other HTTP errors, transport errors, malformed JSON, and exhausted retries remain visible.
+Errors have a `code` and a `message`. Fix `400` request parameters, and check addresses for `404`. A `500` or `503` means the request couldn't be processed; check the [status page](https://status.alchemy.com/).
 
 ```json
 {
   "error": {
-    "code": "UPSTREAM_UNAVAILABLE",
-    "message": "Request could not be completed. Retry later."
+    "code": "INVALID_PARAMETER",
+    "message": "Invalid parameter: networks"
   }
 }
 ```
-
-Correct `400` request parameters and check resource addresses for `404`. Top-trader data may be unavailable for an otherwise valid token.
 
   </Step>
 </Steps>
