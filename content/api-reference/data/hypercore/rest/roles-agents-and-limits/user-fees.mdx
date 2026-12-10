@@ -1,24 +1,17 @@
 ---
 title: "User fees"
-description: "HyperCore private-preview documentation."
+description: "Returns an account's fee schedule, current rates, and daily volume history."
 ---
 
-<Markdown src="../../../../shared/preview-notice-october.mdx" />
+<Markdown src="../../../../shared/preview-notice-beta.mdx" />
 
 # User fees
 
 Returns an account's fee schedule, current rates, and daily volume history.
 
-
-<Note>
-
-  **Available now.** This read is served at the interim endpoint today.
-
-</Note>
-
 ## Request
 
-`POST /{apiKey}/info`
+`POST https://hyperliquid-mainnet.g.alchemy.com/v2/{apiKey}/info`
 
 | Parameter | Type   | Required | Description                    |
 | --------- | ------ | -------- | ------------------------------ |
@@ -28,7 +21,7 @@ Returns an account's fee schedule, current rates, and daily volume history.
 ```json
 {
   "type": "userFees",
-  "user": "0x0000000000000000000000000000000000000000"
+  "user": "0xdca93881dc77fbc892f6b5ae2c1781b9eb5c8eed"
 }
 ```
 
@@ -55,21 +48,29 @@ Returns an account's fee schedule, current rates, and daily volume history.
 | `userSpotAddRate`                    | string          | Current spot maker fee rate after applicable discounts.              |
 | `activeReferralDiscount`             | string          | Referral discount fraction currently applied to user fees.           |
 | `trial`                              | object \| null  | Fee-trial details, or `null` when no trial applies.                  |
-| `feeTrialReward`                     | string          | Fee-trial reward amount, as a decimal string.                        |
+| `feeTrialEscrow` | string | Returned fee-trial escrow value, as a decimal string. |
 | `nextTrialAvailableTimestamp`        | integer \| null | Time in milliseconds when another trial may be available, or `null`. |
-| `stakingLink`                        | object          | Link between this account and its staking account.                   |
+| `stakingLink` | object \| null | Link between this account and its staking account, or `null`. |
 | `activeStakingDiscount`              | object          | Staking-based discount currently applied to user fees.               |
 
 ## Response example
+
+This excerpt shows selected records and fields from a production response.
 
 ```json
 {
   "dailyUserVlm": [
     {
-      "date": "2025-05-23",
+      "date": "2026-11-16",
       "userCross": "0.0",
       "userAdd": "0.0",
-      "exchange": "2852367.0770729999"
+      "exchange": "7820695058.970000267"
+    },
+    {
+      "date": "2026-11-17",
+      "userCross": "0.0",
+      "userAdd": "0.0",
+      "exchange": "7063510507.5200004578"
     }
   ],
   "feeSchedule": {
@@ -77,25 +78,58 @@ Returns an account's fee schedule, current rates, and daily volume history.
     "add": "0.00015",
     "spotCross": "0.0007",
     "spotAdd": "0.0004",
-    "tiers": { "vip": [] },
+    "tiers": {
+      "vip": [
+        {
+          "ntlCutoff": "5000000.0",
+          "cross": "0.0004",
+          "add": "0.00012",
+          "spotCross": "0.0006",
+          "spotAdd": "0.0003"
+        },
+        {
+          "ntlCutoff": "25000000.0",
+          "cross": "0.00035",
+          "add": "0.00008",
+          "spotCross": "0.0005",
+          "spotAdd": "0.0002"
+        }
+      ],
+      "mm": [
+        {
+          "makerFractionCutoff": "0.005",
+          "add": "-0.00001"
+        },
+        {
+          "makerFractionCutoff": "0.015",
+          "add": "-0.00002"
+        }
+      ]
+    },
     "referralDiscount": "0.04",
-    "stakingDiscountTiers": []
+    "stakingDiscountTiers": [
+      {
+        "bpsOfMaxSupply": "0.0",
+        "discount": "0.0"
+      },
+      {
+        "bpsOfMaxSupply": "0.0001",
+        "discount": "0.05"
+      }
+    ]
   },
-  "userCrossRate": "0.000315",
-  "userAddRate": "0.000105",
-  "userSpotCrossRate": "0.00049",
-  "userSpotAddRate": "0.00028",
-  "activeReferralDiscount": "0.0",
+  "userCrossRate": "0.00045",
+  "userAddRate": "0.00015",
+  "userSpotCrossRate": "0.0007",
+  "userSpotAddRate": "0.0004",
+  "activeReferralDiscount": "0.04",
   "trial": null,
-  "feeTrialReward": "0.0",
+  "feeTrialEscrow": "0.0",
   "nextTrialAvailableTimestamp": null,
-  "stakingLink": {
-    "type": "tradingUser",
-    "stakingUser": "0x54c049d9c7d3c92c2462bf3d28e083f3d6805061"
-  },
+  "stakingLink": null,
   "activeStakingDiscount": {
-    "bpsOfMaxSupply": "4.7577998927",
-    "discount": "0.3"
+    "bpsOfMaxSupply": "0.0",
+    "discount": "0.0"
   }
 }
 ```

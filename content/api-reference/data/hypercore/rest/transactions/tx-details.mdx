@@ -1,0 +1,141 @@
+---
+title: "Transaction details"
+description: "Returns one HyperCore transaction by hash, in the same format as Hyperliquid's explorer."
+---
+
+<Markdown src="../../../../shared/preview-notice-beta.mdx" />
+
+# Transaction details
+
+Retrieve a HyperCore transaction by hash, including the signer, action, block, and any transaction error.
+
+## Limits and coverage
+
+Coverage starts with blocks from November 9, 2026. An out-of-coverage hash can return `422` with a message describing the indexed range.
+
+## Request
+
+`POST https://hyperliquid-mainnet.g.alchemy.com/v2/{apiKey}/info`
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `type` | string | Yes | Selects `txDetails`. |
+| `hash` | string | Yes | 32-byte transaction hash, prefixed with `0x`. |
+
+```json
+{
+  "type": "txDetails",
+  "hash": "0x656a262cc3d1fbe666e304486d20ed0204bc00125ed51ab80932d17f82d5d5d1"
+}
+```
+
+## Response fields
+
+| Field          | Type           | Description                                                              |
+| -------------- | -------------- | ------------------------------------------------------------------------ |
+| `type`         | string         | `txDetails` for a successful lookup.                                                      |
+| `tx`           | object         | The transaction.                                                         |
+| `tx.time`      | integer        | Millisecond timestamp of the block.                                      |
+| `tx.user`      | string         | Address that signed the action.                                          |
+| `tx.action`    | object         | The signed action. `action.type` selects its shape, for example `order`, `cancel`, `usdSend`. |
+| `tx.block`     | integer        | Block height.                                                            |
+| `tx.hash`      | string         | Transaction hash.                                                        |
+| `tx.error`     | string \| null | Error message if the action failed, otherwise `null`.                    |
+
+## Response example
+
+This excerpt shows selected records and fields from a production response.
+
+```json
+{
+  "type": "txDetails",
+  "tx": {
+    "time": 1794239830944,
+    "user": "0xcc1a4be5746624dfc37700fb45e3b6f17e1077ff",
+    "action": {
+      "type": "sendAsset",
+      "signatureChainId": "0x66eee",
+      "hyperliquidChain": "Mainnet",
+      "destination": "0x703f3C82c175bd3c362840E8CB2ccad50a77e695",
+      "sourceDex": "",
+      "destinationDex": "",
+      "token": "USDC",
+      "amount": "17.812059",
+      "fromSubAccount": "",
+      "nonce": 1794239830162
+    },
+    "block": 1215111405,
+    "hash": "0x656a262cc3d1fbe666e304486d20ed0204bc00125ed51ab80932d17f82d5d5d1",
+    "error": null
+  }
+}
+```
+
+## Deposit and withdrawal hashes
+
+For `deposit` and `withdraw` ledger events, `hash` is the Arbitrum bridge transaction hash. It does not identify a Hyperliquid transaction, so `txDetails` does not resolve it. Hyperliquid's own explorer does not resolve these hashes either.
+
+The following production ledger request returned a withdrawal event:
+
+```json
+{
+  "type": "ledgerEventsByBlock",
+  "startBlock": 1215012404,
+  "endBlock": 1215112403,
+  "types": ["deposit", "withdraw"],
+  "limit": 1
+}
+```
+
+Response excerpt, HTTP `200`:
+
+```json
+[
+  {
+    "block": 1215013138,
+    "time": 1794232814188,
+    "hash": "0x96cffff29cb887737b5b463f3f0a4ecf24867852303863ac34f6cb612075bcfc",
+    "delta": {
+      "type": "withdraw"
+    }
+  }
+]
+```
+
+Passing that bridge hash to `txDetails` returned HTTP `200` with an error object that identifies it as an Arbitrum bridge transaction hash. Check the response's `type` as well as the HTTP status.
+
+```json
+{
+  "type": "txDetails",
+  "hash": "0x96cffff29cb887737b5b463f3f0a4ecf24867852303863ac34f6cb612075bcfc"
+}
+```
+
+Response, HTTP `200`:
+
+```json
+{
+  "type": "error",
+  "message": "not a Hyperliquid L1 transaction hash. Deposits and withdrawals carry the Arbitrum bridge transaction hash in the ledger (allLedgerUpdates, userNonFundingLedgerUpdates): that transaction lives on Arbitrum and cannot be resolved here nor on the Hyperliquid explorer; look it up on an Arbitrum explorer. Only hashes returned by txDetails, userDetails or blockDetails resolve."
+}
+```
+
+## Malformed hashes
+
+For a malformed hash, `txDetails` returns HTTP `200` with `{"type":"error","message":"invalid hash"}`. The following production request used a hash shorter than 32 bytes:
+
+```json
+{
+  "type": "txDetails",
+  "hash": "0x1234"
+}
+```
+
+Response, HTTP `200`:
+
+```json
+{
+  "type": "error",
+  "message": "invalid hash"
+}
+```
