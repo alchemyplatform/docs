@@ -161,39 +161,6 @@ paths:
   #               $ref: "#/components/schemas/ErrorResponse"
   #     operationId: get-transfers-by-address-placeholder
   # ####################################################
-  # # Utility APIs
-  # ####################################################
-  # "/{apiKey}/utility/blocks/by-timestamp":
-  #   get:
-  #     summary: Blocks by Timestamp
-  #     description: Fetches the first block before or after a given timestamp. Returns the block's number and on-chain timestamp.
-  #     tags: ["🛠️ Utility APIs"]
-  #     parameters:
-  #       - $ref: "#/components/parameters/apiKey"
-  #       - $ref: "#/components/parameters/networks"
-  #       - $ref: "#/components/parameters/timestamp"
-  #       - $ref: "#/components/parameters/direction"
-  #     responses:
-  #       "200":
-  #         description: Successful response
-  #         content:
-  #           application/json:
-  #             schema:
-  #               $ref: "#/components/schemas/BlockTimestampResponse"
-  #       "400":
-  #         description: "Bad Request: Malformed request or missing parameters."
-  #         content:
-  #           application/json:
-  #             schema:
-  #               $ref: "#/components/schemas/ErrorResponse"
-  #       "429":
-  #         description: "Too Many Requests: Rate limit exceeded."
-  #         content:
-  #           application/json:
-  #             schema:
-  #               $ref: "#/components/schemas/ErrorResponse"
-  #     operationId: blocks-by-timestamp
-  # ####################################################
   # # Webhooks
   # ####################################################
   # # NOTE: This should be hidden from the user.
@@ -249,25 +216,6 @@ components:
     #  schema:
     #    type: boolean
     #    default: true
-    timestamp:
-      name: timestamp
-      description: Unix or ISO timestamp
-      schema:
-        type: string
-        default: 2025-02-28T19:38:57Z
-      required: true
-      in: query
-    direction:
-      name: direction
-      required: true
-      description: Return the first block "BEFORE" or "AFTER" the provided timestamp
-      schema:
-        type: string
-        enum:
-          - BEFORE
-          - AFTER
-        default: AFTER
-      in: query
   schemas:
     ####################################################
     # Common Components
@@ -1379,39 +1327,3 @@ components:
     #   required:
     #     - value
     #     - timestamp
-
-    ####################################################
-    # Utility APIs
-    ####################################################
-    BlockTimestampResponse:
-      type: object
-      properties:
-        data:
-          type: array
-          description: List of blocks
-          items:
-            $ref: "#/components/schemas/BlockTimestampResponseItem"
-      required:
-        - data
-
-    BlockTimestampResponseItem:
-      type: object
-      properties:
-        network:
-          type: string
-          description: Network identifier
-        block:
-          type: object
-          properties:
-            number:
-              type: integer
-              description: Block number
-            timestamp:
-              type: string
-              description: ISO timestamp of the block
-          required:
-            - number
-            - timestamp
-      required:
-        - network
-        - block
