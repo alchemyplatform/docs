@@ -1,70 +1,90 @@
 ---
 title: "Networks and conventions"
-description: "Check Trading API network support, pagination, amounts, timestamps, and errors."
+description: "Check Trading API network support, authentication, pagination, amounts, timestamps, and errors."
 ---
 
 <Markdown src="../../shared/preview-notice-trading-beta.mdx" />
+
+## Authenticate requests
+
+Send your Alchemy API key in the `Authorization` header as `Bearer YOUR_API_KEY`. Request paths never carry the key.
 
 ## Supported networks
 
 A check means the endpoint is supported. A dash means not yet supported or unconfirmed. Coverage can also vary by token.
 
-The **Market and wallet endpoints** column covers token market data (single and batch), token metadata, token OHLCV, token trades, pools for a token, pools (single and batch), pool OHLCV, pool trades, trending pools, search, wallet trades, and wallet PnL.
+The **Market and wallet endpoints** column covers token market data (single and batch), token metadata, token OHLCV, token trades, pools for a token, pools (single and batch), pool OHLCV, pool trades, trending pools, search, wallet trades, wallet PnL, and wallet balance chart.
 
-| Network | Slug | Market and wallet endpoints | Holders† | Holder history† | Top traders† | New pools | Screener |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Ethereum | `eth-mainnet` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Base | `base-mainnet` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Arbitrum | `arb-mainnet` | ✓ | ✓ | ✓ | – | ✓ | ✓ |
-| Optimism | `opt-mainnet` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Polygon | `matic-mainnet` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| BNB Smart Chain | `bnb-mainnet` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Avalanche | `avax-mainnet` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Linea | `linea-mainnet` | ✓ | ✓ | ✓ | ✓ | – | ✓ |
-| Robinhood | `robinhood-mainnet` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Arc | `arc-mainnet` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Solana | `solana-mainnet` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Hyperliquid (HyperEVM) | `hyperliquid-mainnet` | ✓ | – | – | ✓ | ✓ | – |
+| Network | Slug | Market and wallet endpoints | Holders† | Holder history† | Top traders† | New pools | Screener | DeFi positions |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Ethereum | `eth-mainnet` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Base | `base-mainnet` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Arbitrum | `arb-mainnet` | ✓ | ✓ | ✓ | – | ✓ | ✓ | ✓ |
+| Optimism | `opt-mainnet` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Polygon | `matic-mainnet` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| BNB Smart Chain | `bnb-mainnet` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Avalanche | `avax-mainnet` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Linea | `linea-mainnet` | ✓ | ✓ | ✓ | ✓ | – | ✓ | ✓ |
+| Robinhood | `robinhood-mainnet` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Arc | `arc-mainnet` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| Solana | `solana-mainnet` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| Hyperliquid (HyperEVM) | `hyperliquid-mainnet` | ✓ | – | – | ✓ | ✓ | – | ✓ |
 
-† Coverage varies by token. This applies to holders, holder history, and top traders. Arbitrum top-trader coverage is unconfirmed. An empty holders result returns `200` with an empty list. Top traders returns `404 NOT_FOUND` with "No trader data for this token." when no trader data is available. Holder history can also return an empty list. Holders and holder history are not yet supported on HyperEVM.
+† Coverage varies by token. This applies to holders, holder history, and top traders. Arbitrum top-trader coverage is unconfirmed. An empty holders result returns `200` with an empty list. Top traders returns `404 NOT_FOUND` when no trader data is available. Holder history can also return an empty list. Holders, holder history, and the screener return `UNSUPPORTED_NETWORK` on HyperEVM, and DeFi positions return it on Arc and Solana.
 
 ## Read amounts, timestamps, and identifiers
 
-USD values, token amounts, and percentages are decimal strings; `null` means unknown. Use decimal arithmetic for calculations and convert to JavaScript numbers only when needed for display. Response rows carry an Alchemy `network` slug. Response timestamps, including OHLCV timestamps, use ISO 8601 UTC. Request time parameters also accept Unix seconds.
+Successful responses wrap their result in `data`. USD values, token amounts, prices, and percentages are decimal strings; `null` means unknown. Use decimal arithmetic for calculations and convert to JavaScript numbers only when needed for display. Counts, such as `buyCount` and `holderCount`, are integers and can be `null`.
 
-Token and pool addresses have no network prefixes. DEX details use `dex: { id, name }`. Token `topPools` contains only `{ network, poolAddress }` references. Pool responses have `baseToken` and a primary `quoteToken`; multi-token pools also have `quoteTokens` containing all quote tokens. `feePercent` is available on single and batch pool endpoints.
+Response timestamps use ISO 8601 UTC, except OHLCV `timestamp`, which is in Unix seconds. Request time parameters accept Unix seconds, ISO 8601 date-times (UTC when no offset is given), or dates.
 
-A trade `id` is unique per swap and has the format `{network}:{txHash}:{logIndex}`. Use it to distinguish multiple trades in one transaction. A trade describes its incoming and outgoing tokens with `tokenIn` and `tokenOut`; `isAnomalous` can help filter unusual activity.
+Token addresses and pool ids carry their network as a prefix: `{network}:{address}`, such as `eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48`. A pool has an `id` and a `poolIdType` of `address` or `poolKeyHash` (pools identified by a 32-byte pool key, such as Uniswap V4). A native coin has a `null` token address.
+
+DEX details use `dex: { id, name }`; `dex` can be `null` on a trade. Token `topPools` contains `{ id, poolIdType }` references and is empty when no pools are listed. Pool responses have `baseToken` and a primary `quoteToken`; multi-token pools also have `quoteTokens` containing all quote tokens. `feePercent` is available on single and batch pool endpoints.
+
+A trade `id` is unique per swap and has the format `{network}:{txHash}:{logIndex}`. Use it to distinguish multiple trades in one transaction. A trade names its `pool` and `dex`, has the token the trader sent into the pool as `tokenIn` and the token they received as `tokenOut`, and has `isAnomalous`, which is `true` for trades flagged as anomalous; those are only returned with `includeAnomalous=true`. `side` is `buy` when the trader received the pool’s base token and `sell` when they sent it. A token can be the base token in some pools and the quote token in others, so on [token trades](/docs/data/trading-api/endpoints/tokens/get-token-trades), tell whether the requested token was bought or sold by comparing its address with `tokenIn` and `tokenOut`, not from `side`.
+
+Activity windows, such as `priceChangePercent`, `volumeUsd`, and `txns` on pools, use the keys `last5m`, `last15m`, `last30m`, `last1h`, `last6h`, and `last24h`.
 
 ## Chart OHLCV
 
-Pool OHLCV prices the pool’s base token in USD. Token OHLCV describes the selected token. Rows are objects sorted in ascending timestamp order. Empty intervals are omitted; preserve chart gaps instead of filling them with zero prices.
+Pool OHLCV prices the pool’s base token in USD. Token OHLCV prices the token in USD, from one of its pools, which `baseToken` and `quoteToken` name. Rows are sorted oldest first. Intervals without trades are left out; keep them as gaps in a chart instead of filling them with zero prices.
 
-Use `interval` with `1s`, `15s`, `30s`, `1m`, `5m`, `15m`, `1h`, `4h`, `12h`, or `1d`. `to` requests entries before a time, and `limit` accepts up to 1000 entries. Holder-history requests use `days=7`, `days=30`, or `days=max`.
+Use `interval` with `1s`, `15s`, `30s`, `1m`, `5m`, `15m`, `1h`, `4h`, `12h`, or `1d`. `to` requests entries before a time, and `limit` accepts up to 1000 entries.
 
 ## Continue through pages
 
-Omit `pageKey` on the first request. Pass it back unchanged with the same filters. Stop when the response contains `pageKey: null`. Treat a missing key or a repeated key as an error. A key used with different filters returns `INVALID_ARGUMENT`.
+Omit `pageKey` on the first request. The response has `pageKey` inside `data`; pass it back unchanged with the same filters. Stop when `data.pageKey` is `null`. Treat a missing key or a repeated key as an error. A page key expires after one hour. An expired key, or a key used with different filters, returns `INVALID_PARAMETER`.
 
 | Endpoint | Pagination |
 | --- | --- |
 | Token, pool, and wallet trades | `pageSize` defaults to 100; maximum 300. |
-| New pools, trending pools, pools for a token, screener | Fixed pages of up to 20; no `pageSize`. |
+| New pools, trending pools, pools for a token, screener | Pages of up to 20; no `pageSize`. A page can hold fewer than 20 entries and still have a `pageKey`. |
 | Top holders | No `pageKey`. `limit` maximum 50, or 40 on Solana. |
 | Holder history, OHLCV, top traders | No `pageKey`. |
 | Wallet PnL | Pagination applies to token rows; `pageSize` defaults to 25, maximum 100. |
 | Search | Use the returned `pageKey`; no `pageSize`. |
-| Batch token market data and pools | Up to 30 items per request; no `pageKey`. |
+| Batch token market data and pools | Up to 50 addresses or pool ids on one network per request; no `pageKey`. |
+| List dapps | Pages of 100; no `pageSize`. |
+| DeFi positions, balance chart | No `pageKey`. |
 
 ## Request trade ranges
 
-For token, pool, and wallet trades, provide `from` and `to` together or omit both. The maximum window is exactly 30 days. A longer window, or only one boundary, returns `INVALID_ARGUMENT`. Keep the same boundaries while paging.
+For token, pool, and wallet trades, provide `from` and `to` together or omit both. The maximum window is exactly 30 days. A longer window, or only one boundary, returns `INVALID_PARAMETER`. Keep the same boundaries while paging. Without `from` and `to`, token and pool trades cover the last 24 hours, and wallet trades the last 7 days.
 
 ## Interpret wallet PnL
 
-Wallet PnL is lifetime only, with `methodology: "average_cost"`. It returns realized and unrealized totals, `byNetwork` totals, and token rows with buy/sell counts, amounts, USD totals, and average prices.
+Wallet PnL is lifetime only, with `methodology: "average_cost"`. It returns realized and unrealized totals, `byNetwork` totals, and token rows with buy/sell counts, quantities, USD totals, and average prices.
 
-`networks` is required. Use only EVM networks, or `solana-mainnet` alone; mixing them returns `INVALID_ARGUMENT`. `sortBy` accepts `realizedPnlUsd`, `unrealizedPnlUsd`, `boughtUsd`, or `soldUsd`.
+`networks` is required: a comma-separated list of EVM networks, or `solana-mainnet` alone; mixing them returns `INVALID_PARAMETER`. `sortBy` accepts `realizedPnlUsd`, `unrealizedPnlUsd`, `boughtUsd`, or `soldUsd`.
+
+## Read DeFi positions and balance history
+
+DeFi positions list a wallet's positions inside protocols: deposits, loans, liquidity, staking, locked tokens, and rewards. Tokens held directly in the wallet aren't included. `positionType` is `loan` for debt; a loan's `valueUsd` is positive and is the amount owed. `dapp.id` matches the `id` from [List dapps](/docs/data/trading-api/endpoints/dapps/list-dapps), and dapp ids can change. `networks` is required and takes EVM networks only.
+
+The balance chart shows the USD value of the tokens held directly in a wallet over a `period` of `1h`, `1d`, `1w`, `1m`, `3m`, `6m`, `1y`, `5y`, or `max`. DeFi positions aren't included. `networks` takes EVM networks, or `solana-mainnet` alone.
+
+These two endpoints can also return `503 NOT_READY` when their data is temporarily unavailable.
 
 ## Handle errors and retries
 
@@ -72,11 +92,14 @@ Application errors use `{ "error": { "code": "<CODE>", "message": "<text>" } }`.
 
 | HTTP status | Code | Action |
 | --- | --- | --- |
-| 400 | `INVALID_ARGUMENT` | Correct the request parameters. |
+| 400 | `INVALID_PARAMETER` | Correct the parameter the message names. |
 | 400 | `UNSUPPORTED_NETWORK` | Choose a network supported by the endpoint. |
 | 401 | `UNAUTHENTICATED` | Check your API key. |
 | 404 | `NOT_FOUND` | Check the address or resource; trader data may be unavailable for the token. |
-| 429 | `RATE_LIMITED` | Honor `Retry-After` before retrying. |
-| 503 | `UPSTREAM_UNAVAILABLE` | Retry with bounded exponential backoff. |
+| 429 | — | Rate limited. Honor `Retry-After` before retrying. |
+| 500 | `INTERNAL_ERROR` | The request couldn't be processed. Check the [status page](https://status.alchemy.com/). |
+| 503 | `NOT_READY` | The data is temporarily unavailable (DeFi positions and balance chart only). Check the [status page](https://status.alchemy.com/). |
 
-Empty collections return `200` with an empty list; a missing single resource returns `404`. Honor `Retry-After` as seconds or an HTTP date. Surface exhausted retries and other errors. The [quickstart](/docs/data/trading-api/quickstart) includes retry handling.
+A `429` response has a different body: `{ "error": "Rate limit exceeded", "message": "<text>" }`. `Retry-After` is always a number of seconds.
+
+Empty collections return `200` with an empty list; a missing single resource returns `404`. The [quickstart](/docs/data/trading-api/quickstart) retries `429` responses.

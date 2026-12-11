@@ -1,11 +1,11 @@
 ---
 title: "Trading API"
-description: "Explore DEX market data, token metadata, and wallet trading analytics."
+description: "Explore DEX market data, token metadata, wallet trading analytics, and wallet DeFi positions."
 ---
 
 <Markdown src="../../shared/preview-notice-trading-beta.mdx" />
 
-Find decentralized exchange (DEX) markets, chart trading activity, and analyze wallet outcomes with your Alchemy API key. Responses use Alchemy network slugs, decimal strings for amounts, and ISO 8601 timestamps.
+Find decentralized exchange (DEX) markets, chart trading activity, analyze wallet outcomes, and read a wallet's DeFi positions with your Alchemy API key, sent as `Authorization: Bearer YOUR_API_KEY`. Responses identify tokens and pools as `{network}:{address}`, use decimal strings for amounts and USD values, and use ISO 8601 UTC timestamps, except OHLCV timestamps, which are in Unix seconds.
 
 ## Choose a task
 
@@ -30,16 +30,24 @@ Find decentralized exchange (DEX) markets, chart trading activity, and analyze w
 | Search pools | [Search pools](/docs/data/trading-api/endpoints/discovery/search-pools) |
 | Read wallet trades | [Get wallet trades](/docs/data/trading-api/endpoints/wallets/get-wallet-trades) |
 | Read lifetime wallet PnL | [Get wallet PnL](/docs/data/trading-api/endpoints/wallets/get-wallet-pnl) |
+| Read a wallet's DeFi positions | [Get wallet DeFi positions](/docs/data/trading-api/endpoints/wallets/get-wallet-defi-positions) |
+| Chart a wallet's token balance | [Get wallet balance chart](/docs/data/trading-api/endpoints/wallets/get-wallet-balance-chart) |
+| List the dapps positions are held in | [List dapps](/docs/data/trading-api/endpoints/dapps/list-dapps) |
+| Look up one dapp | [Get dapp](/docs/data/trading-api/endpoints/dapps/get-dapp) |
 
 ## Read market activity
 
-Pool responses include nested tokens and DEX details, with activity grouped by time window. Token market data can include `topPools` references; use the pool endpoints for their details. OHLCV entries use named fields and are ordered by timestamp.
+Pool responses include nested tokens and DEX details, with activity grouped by time window. Token market data includes `topPools` references (`{ id, poolIdType }`); use the pool endpoints for their details. OHLCV entries use named fields and are ordered by timestamp.
 
 Top traders and holders have coverage that varies by token. Check [Networks and conventions](/docs/data/trading-api/networks-and-conventions) for endpoint coverage and pagination limits.
 
 ## Interpret wallet PnL
 
 Wallet PnL is lifetime only and returns `methodology: "average_cost"`. Results include realized and unrealized PnL by network and token. A request must use only EVM networks, or `solana-mainnet` alone.
+
+## Read DeFi positions
+
+DeFi positions list a wallet's deposits, loans, liquidity, staking, locked tokens, and rewards inside protocols, with each position's dapp, token, quantity, and USD value. A loan's `valueUsd` is positive and is debt. Use [List dapps](/docs/data/trading-api/endpoints/dapps/list-dapps) to look up the dapps positions name. The balance chart shows the USD value of the tokens held directly in a wallet over time.
 
 <CardGroup cols={3}>
   <Card title="Quickstart" href="/docs/data/trading-api/quickstart">Find a pool, chart OHLCV, and read trades and wallet PnL.</Card>

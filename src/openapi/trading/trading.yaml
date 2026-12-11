@@ -6,6 +6,8 @@ info:
 servers:
   - url: "https://api.g.alchemy.com/trading/v1"
     description: "Beta base URL."
+security:
+  - bearerAuth: []
 tags:
   - name: "Tokens"
     description: "Token market data, metadata, OHLCV, trades, and holders."
@@ -14,17 +16,20 @@ tags:
   - name: "Discovery"
     description: "Find new, trending, and screened pools."
   - name: "Wallets"
-    description: "Analyze wallet trading outcomes."
+    description: "Wallet trades, PnL, DeFi positions, and balance history."
+  - name: "Dapps"
+    description: "The protocols DeFi positions are held in."
 paths:
-  /{apiKey}/tokens/market-data:
-    post:
+  /tokens/market-data:
+    get:
       summary: "Get token market data (batch)"
       operationId: "get-token-market-data-batch"
       tags:
         - "Tokens"
-      description: "Get market data for up to 30 tokens in one request. Results are returned in input order."
+      description: "Market data for up to 50 tokens on one network. Tokens come back in request order; a repeated address is returned once, and tokens without data are left out."
       parameters:
-        - $ref: "#/components/parameters/apiKey"
+        - $ref: "#/components/parameters/queryNetwork"
+        - $ref: "#/components/parameters/addresses"
       responses:
         "200":
           description: "Successful response."
@@ -34,66 +39,41 @@ paths:
                 $ref: "#/components/schemas/TokenListResponse"
               example:
                 data:
-                  - network: "eth-mainnet"
-                    tokenAddress: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
-                    name: "USD Coin"
-                    symbol: "USDC"
-                    decimals: 6
-                    logoUrl: null
-                    priceUsd: "0.9994207409"
-                    marketCapUsd: "69473200842.8992"
-                    fdvUsd: "45053697116.2719"
-                    liquidityUsd: "362774413.826085574"
-                    volumeUsd:
-                      h24: "1007567572.85251"
-                    totalSupply: "45079867582.8485"
+                  tokens:
+                    - address: "eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+                      name: "USD Coin"
+                      symbol: "USDC"
+                      decimals: 6
+                      priceUsd: "0.9994207409"
+                      marketCapUsd: "69473200842.8992"
+                      fdvUsd: "45053697116.2719"
+                      liquidityUsd: "362774413.826085574"
+                      volumeUsd:
+                        last24h: "1007567572.85251"
+                      totalSupply: "45079867582.8485"
+                      topPools:
+                        - id: "eth-mainnet:0xa348fcea4d10b98fe574bee2294b32ae0d6ebc50cf1d5aa1d7048bbfae3d88f6"
+                          poolIdType: "poolKeyHash"
+                        - id: "eth-mainnet:0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640"
+                          poolIdType: "address"
         "400":
           $ref: "#/components/responses/Error400"
         "401":
           $ref: "#/components/responses/Error401"
         "429":
           $ref: "#/components/responses/Error429"
-        "503":
-          $ref: "#/components/responses/Error503"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: "object"
-              required:
-                - "tokens"
-              properties:
-                tokens:
-                  type: "array"
-                  items:
-                    $ref: "#/components/schemas/NetworkAddressItem"
-                  minItems: 1
-                  maxItems: 30
-            example:
-              tokens:
-                - network: "eth-mainnet"
-                  address: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
-      x-shape-pending: true
-  /{apiKey}/tokens/{network}/{tokenAddress}:
+        "500":
+          $ref: "#/components/responses/Error500"
+  /tokens/{network}/{tokenAddress}:
     get:
       summary: "Get token market data"
       operationId: "get-token-market-data"
       tags:
         - "Tokens"
-      description: "Read token market data. Set include=topPools to add pool references."
+      description: "A token's price, market cap, FDV, liquidity, 24-hour volume, supply, and top pools."
       parameters:
-        - $ref: "#/components/parameters/apiKey"
         - $ref: "#/components/parameters/network"
         - $ref: "#/components/parameters/tokenAddress"
-        - name: "include"
-          in: "query"
-          required: false
-          description: "Include references to the token’s top pools."
-          schema:
-            type: "string"
-            enum:
-              - "topPools"
       responses:
         "200":
           description: "Successful response."
@@ -103,24 +83,22 @@ paths:
                 $ref: "#/components/schemas/TokenResponse"
               example:
                 data:
-                  network: "eth-mainnet"
-                  tokenAddress: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+                  address: "eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
                   name: "USD Coin"
                   symbol: "USDC"
                   decimals: 6
-                  logoUrl: null
                   priceUsd: "0.9994207409"
                   marketCapUsd: "69473200842.8992"
                   fdvUsd: "45053697116.2719"
                   liquidityUsd: "362774413.826085574"
                   volumeUsd:
-                    h24: "1007567572.85251"
+                    last24h: "1007567572.85251"
                   totalSupply: "45079867582.8485"
                   topPools:
-                    - network: "eth-mainnet"
-                      poolAddress: "0xa348fcea4d10b98fe574bee2294b32ae0d6ebc50cf1d5aa1d7048bbfae3d88f6"
-                    - network: "eth-mainnet"
-                      poolAddress: "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640"
+                    - id: "eth-mainnet:0xa348fcea4d10b98fe574bee2294b32ae0d6ebc50cf1d5aa1d7048bbfae3d88f6"
+                      poolIdType: "poolKeyHash"
+                    - id: "eth-mainnet:0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640"
+                      poolIdType: "address"
         "400":
           $ref: "#/components/responses/Error400"
         "401":
@@ -129,18 +107,16 @@ paths:
           $ref: "#/components/responses/Error404"
         "429":
           $ref: "#/components/responses/Error429"
-        "503":
-          $ref: "#/components/responses/Error503"
-      x-shape-pending: true
-  /{apiKey}/tokens/{network}/{tokenAddress}/metadata:
+        "500":
+          $ref: "#/components/responses/Error500"
+  /tokens/{network}/{tokenAddress}/metadata:
     get:
       summary: "Get token metadata"
       operationId: "get-token-metadata"
       tags:
         - "Tokens"
-      description: "Read token identity, description, social links, holder information, and security fields."
+      description: "A token's name, symbol, description, links, holder distribution, and security flags."
       parameters:
-        - $ref: "#/components/parameters/apiKey"
         - $ref: "#/components/parameters/network"
         - $ref: "#/components/parameters/tokenAddress"
       responses:
@@ -152,12 +128,10 @@ paths:
                 $ref: "#/components/schemas/TokenMetadataResponse"
               example:
                 data:
-                  network: "eth-mainnet"
-                  tokenAddress: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+                  address: "eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
                   name: "USD Coin"
                   symbol: "USDC"
                   decimals: 6
-                  logoUrl: null
                   description: "USDC is a US dollar stablecoin."
                   websites:
                     - "https://www.circle.com/en/usdc"
@@ -168,12 +142,12 @@ paths:
                   categories: []
                   holders:
                     count: 9184240
-                    distribution:
+                    distributionPercent:
                       top10: "23.4559"
                       ranks11To30: "13.2152"
                       ranks31To50: "5.0391"
                       rest: "58.2898"
-                    updatedAt: "2026-11-12T18:57:13Z"
+                    lastUpdated: "2026-11-12T18:57:13Z"
                   security:
                     isHoneypot: false
                     mintAuthority: null
@@ -186,18 +160,16 @@ paths:
           $ref: "#/components/responses/Error404"
         "429":
           $ref: "#/components/responses/Error429"
-        "503":
-          $ref: "#/components/responses/Error503"
-      x-shape-pending: true
-  /{apiKey}/tokens/{network}/{tokenAddress}/ohlcv:
+        "500":
+          $ref: "#/components/responses/Error500"
+  /tokens/{network}/{tokenAddress}/ohlcv:
     get:
       summary: "Get token OHLCV"
       operationId: "get-token-ohlcv"
       tags:
         - "Tokens"
-      description: "Read token OHLCV entries sorted ascending by ISO 8601 timestamp. Empty intervals are omitted; preserve chart gaps."
+      description: "Candles of a token's USD price, oldest first. Intervals without trades are left out; keep them as gaps in a chart rather than filling them with zeros."
       parameters:
-        - $ref: "#/components/parameters/apiKey"
         - $ref: "#/components/parameters/network"
         - $ref: "#/components/parameters/tokenAddress"
         - $ref: "#/components/parameters/interval"
@@ -212,33 +184,29 @@ paths:
                 $ref: "#/components/schemas/OHLCVResponse"
               example:
                 data:
-                  baseToken:
-                    network: "eth-mainnet"
-                    tokenAddress: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
-                    name: "USD Coin"
-                    symbol: "USDC"
-                    logoUrl: null
-                  quoteToken:
-                    network: "eth-mainnet"
-                    tokenAddress: "0xc824c41b34df9da25dc7dc4ef2a075c18bba3b83"
-                    name: "ChainLink Protocol"
-                    symbol: "LINK"
-                    logoUrl: null
                   ohlcv:
-                    - network: "eth-mainnet"
-                      timestamp: "2026-11-12T05:00:00.000Z"
+                    - timestamp: 1794459600
                       open: "1.00013966225628"
                       high: "1.00013966225628"
                       low: "0.9996485018430129"
                       close: "0.9996485018430129"
                       volumeUsd: "50006987.11173308"
-                    - network: "eth-mainnet"
-                      timestamp: "2026-11-12T06:00:00.000Z"
+                    - timestamp: 1794463200
                       open: "0.9996485018430129"
                       high: "0.9996485018430129"
                       low: "0.998939197681714"
                       close: "0.9994207408728889"
                       volumeUsd: "3.996884198213158"
+                  baseToken:
+                    address: "eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+                    name: "USD Coin"
+                    symbol: "USDC"
+                    decimals: null
+                  quoteToken:
+                    address: "eth-mainnet:0xc824c41b34df9da25dc7dc4ef2a075c18bba3b83"
+                    name: "ChainLink Protocol"
+                    symbol: "LINK"
+                    decimals: null
         "400":
           $ref: "#/components/responses/Error400"
         "401":
@@ -247,23 +215,22 @@ paths:
           $ref: "#/components/responses/Error404"
         "429":
           $ref: "#/components/responses/Error429"
-        "503":
-          $ref: "#/components/responses/Error503"
-      x-shape-pending: true
-  /{apiKey}/tokens/{network}/{tokenAddress}/trades:
+        "500":
+          $ref: "#/components/responses/Error500"
+  /tokens/{network}/{tokenAddress}/trades:
     get:
       summary: "Get token trades"
       operationId: "get-token-trades"
       tags:
         - "Tokens"
-      description: "Read individual trades. Provide from and to together, or omit both. The maximum range is exactly 30 days. Pass pageKey back unchanged with the same filters."
+      description: "A token's trades across all its pools, newest first. Without from and to, the last 24 hours."
       parameters:
-        - $ref: "#/components/parameters/apiKey"
         - $ref: "#/components/parameters/network"
         - $ref: "#/components/parameters/tokenAddress"
         - $ref: "#/components/parameters/from"
         - $ref: "#/components/parameters/to"
         - $ref: "#/components/parameters/tradePageSize"
+        - $ref: "#/components/parameters/includeAnomalous"
         - $ref: "#/components/parameters/pageKey"
       responses:
         "200":
@@ -274,28 +241,29 @@ paths:
                 $ref: "#/components/schemas/TradesResponse"
               example:
                 data:
-                  - network: "eth-mainnet"
-                    id: "eth-mainnet:0xfa6ee970a2c43225db7aa11db320308638f36c6f1a8f4192a29fe3c26024ce63:839"
-                    txHash: "0xfa6ee970a2c43225db7aa11db320308638f36c6f1a8f4192a29fe3c26024ce63"
-                    blockNumber: 26400815
-                    timestamp: "2026-11-12T19:00:11Z"
-                    side: "buy"
-                    trader: "0x61b00b90f9bc4df63bed3b511833e088d5ef9984"
-                    tokenIn:
-                      address: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
-                      amount: "2100"
-                      priceUsd: "0.999403070582711"
-                    tokenOut:
-                      address: "0xa038a26bf960451b8ce75ec4c92013c6307f8e4e"
-                      amount: "1591.73991007776"
-                      priceUsd: "1.31852348171704"
-                    volumeUsd: "2098.74644822369"
-                    isAnomalous: false
-                    poolAddress: "0xdbf919d8a1276be708736527045b1610df27319f"
-                    dex:
-                      id: "uniswap-v3"
-                      name: "Uniswap V3"
-                pageKey: null
+                  trades:
+                    - id: "eth-mainnet:0xfa6ee970a2c43225db7aa11db320308638f36c6f1a8f4192a29fe3c26024ce63:839"
+                      blockNumber: 26400815
+                      timestamp: "2026-11-12T19:00:11Z"
+                      side: "buy"
+                      trader: "0x61b00b90f9bc4df63bed3b511833e088d5ef9984"
+                      tokenIn:
+                        address: "eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+                        quantity: "2100"
+                        priceUsd: "0.999403070582711"
+                      tokenOut:
+                        address: "eth-mainnet:0xa038a26bf960451b8ce75ec4c92013c6307f8e4e"
+                        quantity: "1591.73991007776"
+                        priceUsd: "1.31852348171704"
+                      volumeUsd: "2098.74644822369"
+                      isAnomalous: false
+                      pool:
+                        id: "eth-mainnet:0xdbf919d8a1276be708736527045b1610df27319f"
+                        poolIdType: "address"
+                      dex:
+                        id: "uniswap-v3"
+                        name: "Uniswap V3"
+                  pageKey: null
         "400":
           $ref: "#/components/responses/Error400"
         "401":
@@ -304,18 +272,16 @@ paths:
           $ref: "#/components/responses/Error404"
         "429":
           $ref: "#/components/responses/Error429"
-        "503":
-          $ref: "#/components/responses/Error503"
-      x-shape-pending: true
-  /{apiKey}/tokens/{network}/{tokenAddress}/pools:
+        "500":
+          $ref: "#/components/responses/Error500"
+  /tokens/{network}/{tokenAddress}/pools:
     get:
       summary: "Get pools for a token"
       operationId: "get-pools-for-a-token"
       tags:
         - "Tokens"
-      description: "Find pools for a token. Pages contain up to 20 pools. Pass pageKey back unchanged with the same filters."
+      description: "Pools that trade a token, 20 per page."
       parameters:
-        - $ref: "#/components/parameters/apiKey"
         - $ref: "#/components/parameters/network"
         - $ref: "#/components/parameters/tokenAddress"
         - $ref: "#/components/parameters/pageKey"
@@ -328,78 +294,77 @@ paths:
                 $ref: "#/components/schemas/PoolsResponse"
               example:
                 data:
-                  - network: "eth-mainnet"
-                    poolAddress: "0xa348fcea4d10b98fe574bee2294b32ae0d6ebc50cf1d5aa1d7048bbfae3d88f6"
-                    dex:
-                      id: "uniswap-v4"
-                      name: "Uniswap V4"
-                    baseToken:
-                      network: "eth-mainnet"
-                      tokenAddress: "0xc824c41b34df9da25dc7dc4ef2a075c18bba3b83"
-                      name: "ChainLink Protocol"
-                      symbol: "LINK"
-                      decimals: 18
-                      logoUrl: null
-                    quoteToken:
-                      network: "eth-mainnet"
-                      tokenAddress: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
-                      name: "USD Coin"
-                      symbol: "USDC"
-                      decimals: 6
-                      logoUrl: null
-                    priceUsd: "9.7689425857"
-                    quotePriceUsd: "0.999420740872889"
-                    priceInQuote: "9.7746046147"
-                    liquidityUsd: "2879366005.4192"
-                    fdvUsd: "45053697116.2719"
-                    marketCapUsd: "69473200842.8992"
-                    createdAt: "2026-11-12T05:29:35Z"
-                    priceChangePercent:
-                      m5: "0"
-                      m15: "0"
-                      m30: "0"
-                      h1: "0"
-                      h6: "0"
-                      h24: "-0.07"
-                    volumeUsd:
-                      m5: "0"
-                      m15: "0"
-                      m30: "0"
-                      h1: "0"
-                      h6: "0"
-                      h24: "50006991.1086173"
-                    txns:
-                      m5:
-                        buys: 0
-                        sells: 0
-                        buyers: 0
-                        sellers: 0
-                      m15:
-                        buys: 0
-                        sells: 0
-                        buyers: 0
-                        sellers: 0
-                      m30:
-                        buys: 0
-                        sells: 0
-                        buyers: 0
-                        sellers: 0
-                      h1:
-                        buys: 0
-                        sells: 0
-                        buyers: 0
-                        sellers: 0
-                      h6:
-                        buys: 0
-                        sells: 0
-                        buyers: 0
-                        sellers: 0
-                      h24:
-                        buys: 9
-                        sells: 9
-                        buyers: 3
-                        sellers: 3
-                pageKey: null
+                  pools:
+                    - id: "eth-mainnet:0xa348fcea4d10b98fe574bee2294b32ae0d6ebc50cf1d5aa1d7048bbfae3d88f6"
+                      poolIdType: "poolKeyHash"
+                      name: null
+                      dex:
+                        id: "uniswap-v4"
+                        name: "Uniswap V4"
+                      baseToken:
+                        address: "eth-mainnet:0xc824c41b34df9da25dc7dc4ef2a075c18bba3b83"
+                        name: "ChainLink Protocol"
+                        symbol: "LINK"
+                        decimals: 18
+                      quoteToken:
+                        address: "eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+                        name: "USD Coin"
+                        symbol: "USDC"
+                        decimals: 6
+                      quoteTokens: null
+                      priceUsd: "9.7689425857"
+                      quotePriceUsd: "0.999420740872889"
+                      priceInQuote: "9.7746046147"
+                      liquidityUsd: "2879366005.4192"
+                      fdvUsd: "45053697116.2719"
+                      marketCapUsd: "69473200842.8992"
+                      createdAt: "2026-11-12T05:29:35Z"
+                      priceChangePercent:
+                        last5m: "0"
+                        last15m: "0"
+                        last30m: "0"
+                        last1h: "0"
+                        last6h: "0"
+                        last24h: "-0.07"
+                      volumeUsd:
+                        last5m: "0"
+                        last15m: "0"
+                        last30m: "0"
+                        last1h: "0"
+                        last6h: "0"
+                        last24h: "50006991.1086173"
+                      txns:
+                        last5m:
+                          buys: 0
+                          sells: 0
+                          buyers: 0
+                          sellers: 0
+                        last15m:
+                          buys: 0
+                          sells: 0
+                          buyers: 0
+                          sellers: 0
+                        last30m:
+                          buys: 0
+                          sells: 0
+                          buyers: 0
+                          sellers: 0
+                        last1h:
+                          buys: 0
+                          sells: 0
+                          buyers: 0
+                          sellers: 0
+                        last6h:
+                          buys: 0
+                          sells: 0
+                          buyers: 0
+                          sellers: 0
+                        last24h:
+                          buys: 9
+                          sells: 9
+                          buyers: 3
+                          sellers: 3
+                  pageKey: null
         "400":
           $ref: "#/components/responses/Error400"
         "401":
@@ -408,18 +373,16 @@ paths:
           $ref: "#/components/responses/Error404"
         "429":
           $ref: "#/components/responses/Error429"
-        "503":
-          $ref: "#/components/responses/Error503"
-      x-shape-pending: true
-  /{apiKey}/tokens/{network}/{tokenAddress}/holders:
+        "500":
+          $ref: "#/components/responses/Error500"
+  /tokens/{network}/{tokenAddress}/holders:
     get:
       summary: "Get top holders"
       operationId: "get-top-holders"
       tags:
         - "Tokens"
-      description: "Coverage varies by token. No pagination. Empty results return 200 with an empty holders list. Not yet supported on HyperEVM."
+      description: "A token's largest holders, largest first. Coverage varies by token; a token without holder data returns an empty list. Not available on HyperEVM."
       parameters:
-        - $ref: "#/components/parameters/apiKey"
         - $ref: "#/components/parameters/holderNetwork"
         - $ref: "#/components/parameters/tokenAddress"
         - $ref: "#/components/parameters/holderLimit"
@@ -432,13 +395,12 @@ paths:
                 $ref: "#/components/schemas/HoldersResponse"
               example:
                 data:
-                  updatedAt: "2026-11-12T18:57:13.558Z"
+                  lastUpdated: "2026-11-12T18:57:13.558Z"
                   holders:
-                    - network: "eth-mainnet"
-                      rank: 1
+                    - rank: 1
                       address: "0x37305b1cd40574e4c5ce33f8e8306be057fd7341"
                       label: "LITE PSM USDC A POCKET"
-                      amount: "2711047841.446635"
+                      quantity: "2711047841.446635"
                       percentOfSupply: "6.0139"
                       valueUsd: "2709477442.24"
         "400":
@@ -449,18 +411,16 @@ paths:
           $ref: "#/components/responses/Error404"
         "429":
           $ref: "#/components/responses/Error429"
-        "503":
-          $ref: "#/components/responses/Error503"
-      x-shape-pending: true
-  /{apiKey}/tokens/{network}/{tokenAddress}/holders/history:
+        "500":
+          $ref: "#/components/responses/Error500"
+  /tokens/{network}/{tokenAddress}/holders/history:
     get:
       summary: "Get holder history"
       operationId: "get-holder-history"
       tags:
         - "Tokens"
-      description: "Read holder counts over time. Empty results return 200 with an empty list. Not yet supported on HyperEVM."
+      description: "A token's holder count over time, oldest first. A token without holder data returns an empty list. Not available on HyperEVM."
       parameters:
-        - $ref: "#/components/parameters/apiKey"
         - $ref: "#/components/parameters/holderNetwork"
         - $ref: "#/components/parameters/tokenAddress"
         - $ref: "#/components/parameters/days"
@@ -473,11 +433,9 @@ paths:
                 $ref: "#/components/schemas/HolderHistoryResponse"
               example:
                 data:
-                  - network: "eth-mainnet"
-                    timestamp: "2026-11-05T19:08:17.079Z"
+                  - timestamp: "2026-11-05T19:08:17.079Z"
                     holderCount: 9156412
-                  - network: "eth-mainnet"
-                    timestamp: "2026-11-05T19:22:59.337Z"
+                  - timestamp: "2026-11-05T19:22:59.337Z"
                     holderCount: 9156455
         "400":
           $ref: "#/components/responses/Error400"
@@ -487,18 +445,16 @@ paths:
           $ref: "#/components/responses/Error404"
         "429":
           $ref: "#/components/responses/Error429"
-        "503":
-          $ref: "#/components/responses/Error503"
-      x-shape-pending: true
-  /{apiKey}/tokens/{network}/{tokenAddress}/top-traders:
+        "500":
+          $ref: "#/components/responses/Error500"
+  /tokens/{network}/{tokenAddress}/top-traders:
     get:
       summary: "Get top traders"
       operationId: "get-top-traders"
       tags:
         - "Tokens"
-      description: "Beta. Coverage varies by token."
+      description: "Beta. A token's most profitable traders, by realized PnL. Not available for wrapped native tokens, stablecoins, or tokens created before September 2023; those return 404."
       parameters:
-        - $ref: "#/components/parameters/apiKey"
         - $ref: "#/components/parameters/network"
         - $ref: "#/components/parameters/tokenAddress"
       responses:
@@ -510,37 +466,33 @@ paths:
                 $ref: "#/components/schemas/TopTradersResponse"
               example:
                 data:
-                  network: "eth-mainnet"
-                  tokenAddress: "0x35ebe010cdd541284fcfd2f85992a392a488f989"
                   traders:
-                    - network: "eth-mainnet"
-                      rank: 1
+                    - rank: 1
                       address: "0xb63e5b242f19790921ffae8c9b4c1d9670753cb3"
+                      tokenBalance: null
                       realizedPnlUsd: "50548.1825825001158"
                       unrealizedPnlUsd: null
                       avgBuyPriceUsd: "0.0000023010467109404394"
                       avgSellPriceUsd: "0.0019682564777480654"
-                      boughtAmount: "25711764.2569515"
-                      soldAmount: "25711764.256951544"
-                      boughtUsd: "59.1639705759342"
-                      soldUsd: "50607.34655307605"
                       buyCount: 1
                       sellCount: 6
-                      tokenBalance: null
-                    - network: "eth-mainnet"
-                      rank: 2
+                      boughtQuantity: "25711764.2569515"
+                      soldQuantity: "25711764.256951544"
+                      boughtUsd: "59.1639705759342"
+                      soldUsd: "50607.34655307605"
+                    - rank: 2
                       address: "0x650a4b00701e6a942e7ed71d7b407c248b6b8ecb"
+                      tokenBalance: "0.00000001"
                       realizedPnlUsd: "49147.6127376856633"
                       unrealizedPnlUsd: "0.000000000190211224953571764"
                       avgBuyPriceUsd: "0.00000299977485522351558"
                       avgSellPriceUsd: "0.00220166219280816813"
-                      boughtAmount: "22353414.6653784"
-                      soldAmount: "22353414.66537839"
-                      boughtUsd: "67.0552112415867"
-                      soldUsd: "49214.66794892725"
                       buyCount: 1
                       sellCount: 5
-                      tokenBalance: "0.00000001"
+                      boughtQuantity: "22353414.6653784"
+                      soldQuantity: "22353414.66537839"
+                      boughtUsd: "67.0552112415867"
+                      soldUsd: "49214.66794892725"
         "400":
           $ref: "#/components/responses/Error400"
         "401":
@@ -554,23 +506,21 @@ paths:
               example:
                 error:
                   code: "NOT_FOUND"
-                  message: "No trader data for this token."
+                  message: "Not found"
         "429":
           $ref: "#/components/responses/Error429"
-        "503":
-          $ref: "#/components/responses/Error503"
-      x-shape-pending: true
-  /{apiKey}/pools/{network}/{poolAddress}:
+        "500":
+          $ref: "#/components/responses/Error500"
+  /pools/{network}/{poolId}:
     get:
       summary: "Get pool"
       operationId: "get-pool"
       tags:
         - "Pools"
-      description: "Read a pool and its market activity. priceUsd refers to baseToken."
+      description: "A pool's prices, liquidity, and trading activity. Prices are for the pool's base token."
       parameters:
-        - $ref: "#/components/parameters/apiKey"
         - $ref: "#/components/parameters/network"
-        - $ref: "#/components/parameters/poolAddress"
+        - $ref: "#/components/parameters/poolId"
       responses:
         "200":
           description: "Successful response."
@@ -580,26 +530,23 @@ paths:
                 $ref: "#/components/schemas/PoolResponse"
               example:
                 data:
-                  network: "eth-mainnet"
-                  poolAddress: "0xe0554a476a092703abdb3ef35c80e0d76d32939f"
+                  id: "eth-mainnet:0xe0554a476a092703abdb3ef35c80e0d76d32939f"
+                  poolIdType: "address"
+                  name: "USDC/WETH 0.01%"
                   dex:
                     id: "uniswap-v3"
                     name: "Uniswap V3"
                   baseToken:
-                    network: "eth-mainnet"
-                    tokenAddress: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+                    address: "eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
                     name: "USD Coin"
                     symbol: "USDC"
                     decimals: 6
-                    logoUrl: null
                   quoteToken:
-                    network: "eth-mainnet"
-                    tokenAddress: "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+                    address: "eth-mainnet:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
                     name: "Wrapped Ether"
                     symbol: "WETH"
                     decimals: 18
-                    logoUrl: null
-                  name: "USDC/WETH 0.01%"
+                  quoteTokens: null
                   priceUsd: "0.999552405274758"
                   quotePriceUsd: "2014"
                   priceInQuote: "0.0004962279397"
@@ -609,46 +556,46 @@ paths:
                   feePercent: "0.01"
                   createdAt: "2021-12-30T20:32:10Z"
                   priceChangePercent:
-                    m5: "0.003"
-                    m15: "-0.224"
-                    m30: "-0.064"
-                    h1: "0.033"
-                    h6: "-0.059"
-                    h24: "-0.087"
+                    last5m: "0.003"
+                    last15m: "-0.224"
+                    last30m: "-0.064"
+                    last1h: "0.033"
+                    last6h: "-0.059"
+                    last24h: "-0.087"
                   volumeUsd:
-                    m5: "46087.2737492877"
-                    m15: "272592.481159243"
-                    m30: "773804.723511211"
-                    h1: "1250083.43979649"
-                    h6: "15040921.6924359"
-                    h24: "42529021.475937"
+                    last5m: "46087.2737492877"
+                    last15m: "272592.481159243"
+                    last30m: "773804.723511211"
+                    last1h: "1250083.43979649"
+                    last6h: "15040921.6924359"
+                    last24h: "42529021.475937"
                   txns:
-                    m5:
+                    last5m:
                       buys: 23
                       sells: 24
                       buyers: 22
                       sellers: 22
-                    m15:
+                    last15m:
                       buys: 64
                       sells: 126
                       buyers: 51
                       sellers: 92
-                    m30:
+                    last30m:
                       buys: 169
                       sells: 235
                       buyers: 126
                       sellers: 159
-                    h1:
+                    last1h:
                       buys: 326
                       sells: 399
                       buyers: 228
                       sellers: 248
-                    h6:
+                    last6h:
                       buys: 1926
                       sells: 2177
                       buyers: 978
                       sellers: 1048
-                    h24:
+                    last24h:
                       buys: 7375
                       sells: 8990
                       buyers: 2772
@@ -661,18 +608,18 @@ paths:
           $ref: "#/components/responses/Error404"
         "429":
           $ref: "#/components/responses/Error429"
-        "503":
-          $ref: "#/components/responses/Error503"
-      x-shape-pending: true
-  /{apiKey}/pools/by-address:
-    post:
+        "500":
+          $ref: "#/components/responses/Error500"
+  /pools/by-address:
+    get:
       summary: "Get pools (batch)"
       operationId: "get-pools-batch"
       tags:
         - "Pools"
-      description: "Read up to 30 pools per request. Results are returned in input order. feePercent is included when available."
+      description: "Up to 50 pools on one network. Pools come back in request order; a repeated pool id is returned once, and pools without data are left out."
       parameters:
-        - $ref: "#/components/parameters/apiKey"
+        - $ref: "#/components/parameters/queryNetwork"
+        - $ref: "#/components/parameters/poolIds"
       responses:
         "200":
           description: "Successful response."
@@ -682,205 +629,173 @@ paths:
                 $ref: "#/components/schemas/PoolListResponse"
               example:
                 data:
-                  - network: "eth-mainnet"
-                    poolAddress: "0xe0554a476a092703abdb3ef35c80e0d76d32939f"
-                    dex:
-                      id: "uniswap-v3"
-                      name: "Uniswap V3"
-                    baseToken:
-                      network: "eth-mainnet"
-                      tokenAddress: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
-                      name: "USD Coin"
-                      symbol: "USDC"
-                      decimals: 6
-                      logoUrl: null
-                    quoteToken:
-                      network: "eth-mainnet"
-                      tokenAddress: "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
-                      name: "Wrapped Ether"
-                      symbol: "WETH"
-                      decimals: 18
-                      logoUrl: null
-                    name: "USDC/WETH 0.01%"
-                    priceUsd: "0.999552405274758"
-                    quotePriceUsd: "2014"
-                    priceInQuote: "0.0004962279397"
-                    liquidityUsd: "8172394.3062"
-                    fdvUsd: "45053039236.2708"
-                    marketCapUsd: "69472186386.0982"
-                    feePercent: "0.01"
-                    createdAt: "2021-12-30T20:32:10Z"
-                    priceChangePercent:
-                      m5: "0.003"
-                      m15: "-0.224"
-                      m30: "-0.064"
-                      h1: "0.033"
-                      h6: "-0.059"
-                      h24: "-0.087"
-                    volumeUsd:
-                      m5: "46087.2737492877"
-                      m15: "272592.481159243"
-                      m30: "773804.723511211"
-                      h1: "1250083.43979649"
-                      h6: "15040921.6924359"
-                      h24: "42529021.475937"
-                    txns:
-                      m5:
-                        buys: 23
-                        sells: 24
-                        buyers: 22
-                        sellers: 22
-                      m15:
-                        buys: 64
-                        sells: 126
-                        buyers: 51
-                        sellers: 92
-                      m30:
-                        buys: 169
-                        sells: 235
-                        buyers: 126
-                        sellers: 159
-                      h1:
-                        buys: 326
-                        sells: 399
-                        buyers: 228
-                        sellers: 248
-                      h6:
-                        buys: 1926
-                        sells: 2177
-                        buyers: 978
-                        sellers: 1048
-                      h24:
-                        buys: 7375
-                        sells: 8990
-                        buyers: 2772
-                        sellers: 2771
-                  - network: "eth-mainnet"
-                    poolAddress: "0xbebc44782c7db0a1a60cb6fe97d0b483032ff1c7"
-                    dex:
-                      id: "curve"
-                      name: "Curve"
-                    baseToken:
-                      network: "eth-mainnet"
-                      tokenAddress: "0x6b175474e89094c44da98b954eedeac495271d0f"
-                      name: "Dai Stablecoin"
-                      symbol: "DAI"
-                      decimals: 18
-                      logoUrl: null
-                    quoteToken:
-                      network: "eth-mainnet"
-                      tokenAddress: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
-                      name: "USD Coin"
-                      symbol: "USDC"
-                      decimals: 6
-                      logoUrl: null
-                    priceUsd: "0.997005722765705"
-                    quotePriceUsd: "1.00024188920169"
-                    priceInQuote: "0.9967189633"
-                    liquidityUsd: "161544021.7581"
-                    fdvUsd: "4463850429.01525"
-                    marketCapUsd: "4447336530.9343"
-                    feePercent: null
-                    createdAt: "2022-07-13T11:48:12Z"
-                    priceChangePercent:
-                      m5: "0"
-                      m15: "0"
-                      m30: "0"
-                      h1: "-0.45"
-                      h6: "-0.065"
-                      h24: "0.073"
-                    volumeUsd:
-                      m5: "3543.9891826042"
-                      m15: "3543.9891826042"
-                      m30: "45558.9516718022"
-                      h1: "119064.8190832974"
-                      h6: "281434.4053797753"
-                      h24: "831631.1404302607"
-                    txns:
-                      m5:
-                        buys: 1
-                        sells: 0
-                        buyers: null
-                        sellers: null
-                      m15:
-                        buys: 1
-                        sells: 0
-                        buyers: null
-                        sellers: null
-                      m30:
-                        buys: 1
-                        sells: 2
-                        buyers: null
-                        sellers: null
-                      h1:
-                        buys: 4
-                        sells: 6
-                        buyers: null
-                        sellers: null
-                      h6:
-                        buys: 9
-                        sells: 11
-                        buyers: null
-                        sellers: null
-                      h24:
-                        buys: 27
-                        sells: 32
-                        buyers: null
-                        sellers: null
-                    quoteTokens:
-                      - network: "eth-mainnet"
-                        tokenAddress: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+                  pools:
+                    - id: "eth-mainnet:0xe0554a476a092703abdb3ef35c80e0d76d32939f"
+                      poolIdType: "address"
+                      name: "USDC/WETH 0.01%"
+                      dex:
+                        id: "uniswap-v3"
+                        name: "Uniswap V3"
+                      baseToken:
+                        address: "eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
                         name: "USD Coin"
                         symbol: "USDC"
                         decimals: 6
-                        logoUrl: null
-                      - network: "eth-mainnet"
-                        tokenAddress: "0xdac17f958d2ee523a2206206994597c13d831ec7"
-                        name: "Tether USD"
-                        symbol: "USDT"
+                      quoteToken:
+                        address: "eth-mainnet:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+                        name: "Wrapped Ether"
+                        symbol: "WETH"
+                        decimals: 18
+                      quoteTokens: null
+                      priceUsd: "0.999552405274758"
+                      quotePriceUsd: "2014"
+                      priceInQuote: "0.0004962279397"
+                      liquidityUsd: "8172394.3062"
+                      fdvUsd: "45053039236.2708"
+                      marketCapUsd: "69472186386.0982"
+                      feePercent: "0.01"
+                      createdAt: "2021-12-30T20:32:10Z"
+                      priceChangePercent:
+                        last5m: "0.003"
+                        last15m: "-0.224"
+                        last30m: "-0.064"
+                        last1h: "0.033"
+                        last6h: "-0.059"
+                        last24h: "-0.087"
+                      volumeUsd:
+                        last5m: "46087.2737492877"
+                        last15m: "272592.481159243"
+                        last30m: "773804.723511211"
+                        last1h: "1250083.43979649"
+                        last6h: "15040921.6924359"
+                        last24h: "42529021.475937"
+                      txns:
+                        last5m:
+                          buys: 23
+                          sells: 24
+                          buyers: 22
+                          sellers: 22
+                        last15m:
+                          buys: 64
+                          sells: 126
+                          buyers: 51
+                          sellers: 92
+                        last30m:
+                          buys: 169
+                          sells: 235
+                          buyers: 126
+                          sellers: 159
+                        last1h:
+                          buys: 326
+                          sells: 399
+                          buyers: 228
+                          sellers: 248
+                        last6h:
+                          buys: 1926
+                          sells: 2177
+                          buyers: 978
+                          sellers: 1048
+                        last24h:
+                          buys: 7375
+                          sells: 8990
+                          buyers: 2772
+                          sellers: 2771
+                    - id: "eth-mainnet:0xbebc44782c7db0a1a60cb6fe97d0b483032ff1c7"
+                      poolIdType: "address"
+                      name: null
+                      dex:
+                        id: "curve"
+                        name: "Curve"
+                      baseToken:
+                        address: "eth-mainnet:0x6b175474e89094c44da98b954eedeac495271d0f"
+                        name: "Dai Stablecoin"
+                        symbol: "DAI"
+                        decimals: 18
+                      quoteToken:
+                        address: "eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+                        name: "USD Coin"
+                        symbol: "USDC"
                         decimals: 6
-                        logoUrl: null
+                      quoteTokens:
+                        - address: "eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+                          name: "USD Coin"
+                          symbol: "USDC"
+                          decimals: 6
+                        - address: "eth-mainnet:0xdac17f958d2ee523a2206206994597c13d831ec7"
+                          name: "Tether USD"
+                          symbol: "USDT"
+                          decimals: 6
+                      priceUsd: "0.997005722765705"
+                      quotePriceUsd: "1.00024188920169"
+                      priceInQuote: "0.9967189633"
+                      liquidityUsd: "161544021.7581"
+                      fdvUsd: "4463850429.01525"
+                      marketCapUsd: "4447336530.9343"
+                      feePercent: null
+                      createdAt: "2022-07-13T11:48:12Z"
+                      priceChangePercent:
+                        last5m: "0"
+                        last15m: "0"
+                        last30m: "0"
+                        last1h: "-0.45"
+                        last6h: "-0.065"
+                        last24h: "0.073"
+                      volumeUsd:
+                        last5m: "3543.9891826042"
+                        last15m: "3543.9891826042"
+                        last30m: "45558.9516718022"
+                        last1h: "119064.8190832974"
+                        last6h: "281434.4053797753"
+                        last24h: "831631.1404302607"
+                      txns:
+                        last5m:
+                          buys: 1
+                          sells: 0
+                          buyers: null
+                          sellers: null
+                        last15m:
+                          buys: 1
+                          sells: 0
+                          buyers: null
+                          sellers: null
+                        last30m:
+                          buys: 1
+                          sells: 2
+                          buyers: null
+                          sellers: null
+                        last1h:
+                          buys: 4
+                          sells: 6
+                          buyers: null
+                          sellers: null
+                        last6h:
+                          buys: 9
+                          sells: 11
+                          buyers: null
+                          sellers: null
+                        last24h:
+                          buys: 27
+                          sells: 32
+                          buyers: null
+                          sellers: null
         "400":
           $ref: "#/components/responses/Error400"
         "401":
           $ref: "#/components/responses/Error401"
         "429":
           $ref: "#/components/responses/Error429"
-        "503":
-          $ref: "#/components/responses/Error503"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: "object"
-              required:
-                - "pools"
-              properties:
-                pools:
-                  type: "array"
-                  items:
-                    $ref: "#/components/schemas/NetworkAddressItem"
-                  minItems: 1
-                  maxItems: 30
-            example:
-              pools:
-                - network: "eth-mainnet"
-                  address: "0xe0554a476a092703abdb3ef35c80e0d76d32939f"
-                - network: "eth-mainnet"
-                  address: "0xbebc44782c7db0a1a60cb6fe97d0b483032ff1c7"
-      x-shape-pending: true
-  /{apiKey}/pools/{network}/{poolAddress}/ohlcv:
+        "500":
+          $ref: "#/components/responses/Error500"
+  /pools/{network}/{poolId}/ohlcv:
     get:
       summary: "Get pool OHLCV"
       operationId: "get-pool-ohlcv"
       tags:
         - "Pools"
-      description: "Read OHLCV prices for the pool’s base token in USD. Entries are sorted ascending by ISO 8601 timestamp. Empty intervals are omitted."
+      description: "Candles of the pool's base token price in USD, oldest first. Intervals without trades are left out; keep them as gaps in a chart rather than filling them with zeros."
       parameters:
-        - $ref: "#/components/parameters/apiKey"
         - $ref: "#/components/parameters/network"
-        - $ref: "#/components/parameters/poolAddress"
+        - $ref: "#/components/parameters/poolId"
         - $ref: "#/components/parameters/interval"
         - $ref: "#/components/parameters/ohlcvTo"
         - $ref: "#/components/parameters/ohlcvLimit"
@@ -893,33 +808,29 @@ paths:
                 $ref: "#/components/schemas/OHLCVResponse"
               example:
                 data:
-                  baseToken:
-                    network: "eth-mainnet"
-                    tokenAddress: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
-                    name: "USD Coin"
-                    symbol: "USDC"
-                    logoUrl: null
-                  quoteToken:
-                    network: "eth-mainnet"
-                    tokenAddress: "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
-                    name: "Wrapped Ether"
-                    symbol: "WETH"
-                    logoUrl: null
                   ohlcv:
-                    - network: "eth-mainnet"
-                      timestamp: "2026-11-12T17:00:00.000Z"
+                    - timestamp: 1794502800
                       open: "0.9992298831851"
                       high: "1.0255369640669498"
                       low: "0.9974623680479218"
                       close: "0.999880858971094"
                       volumeUsd: "1426197.4088222426"
-                    - network: "eth-mainnet"
-                      timestamp: "2026-11-12T18:00:00.000Z"
+                    - timestamp: 1794506400
                       open: "0.999880858971094"
                       high: "1.0138635800618199"
                       low: "0.9953825209382048"
                       close: "0.999433913146127"
                       volumeUsd: "1250543.9153197003"
+                  baseToken:
+                    address: "eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+                    name: "USD Coin"
+                    symbol: "USDC"
+                    decimals: null
+                  quoteToken:
+                    address: "eth-mainnet:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+                    name: "Wrapped Ether"
+                    symbol: "WETH"
+                    decimals: null
         "400":
           $ref: "#/components/responses/Error400"
         "401":
@@ -928,23 +839,22 @@ paths:
           $ref: "#/components/responses/Error404"
         "429":
           $ref: "#/components/responses/Error429"
-        "503":
-          $ref: "#/components/responses/Error503"
-      x-shape-pending: true
-  /{apiKey}/pools/{network}/{poolAddress}/trades:
+        "500":
+          $ref: "#/components/responses/Error500"
+  /pools/{network}/{poolId}/trades:
     get:
       summary: "Get pool trades"
       operationId: "get-pool-trades"
       tags:
         - "Pools"
-      description: "Read individual trades. Provide from and to together, or omit both. The maximum range is exactly 30 days. Pass pageKey back unchanged with the same filters."
+      description: "A pool's trades, newest first. Without from and to, the last 24 hours."
       parameters:
-        - $ref: "#/components/parameters/apiKey"
         - $ref: "#/components/parameters/network"
-        - $ref: "#/components/parameters/poolAddress"
+        - $ref: "#/components/parameters/poolId"
         - $ref: "#/components/parameters/from"
         - $ref: "#/components/parameters/to"
         - $ref: "#/components/parameters/tradePageSize"
+        - $ref: "#/components/parameters/includeAnomalous"
         - $ref: "#/components/parameters/pageKey"
       responses:
         "200":
@@ -955,24 +865,29 @@ paths:
                 $ref: "#/components/schemas/TradesResponse"
               example:
                 data:
-                  - network: "eth-mainnet"
-                    id: "eth-mainnet:0x1294b6687d147d62d45524fe1c1705b921632d754d974d8b223e952e9b2aaa48:639"
-                    txHash: "0x1294b6687d147d62d45524fe1c1705b921632d754d974d8b223e952e9b2aaa48"
-                    blockNumber: 26400814
-                    timestamp: "2026-11-12T18:59:59Z"
-                    side: "buy"
-                    trader: "0x2afaede2cc20f05766a42efaea85680afe81f6dc"
-                    tokenIn:
-                      address: "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
-                      amount: "0.000445940826243452"
-                      priceUsd: "2014"
-                    tokenOut:
-                      address: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
-                      amount: "0.898527"
-                      priceUsd: "0.999552405274758"
-                    volumeUsd: "0.898124824054312"
-                    isAnomalous: false
-                pageKey: null
+                  trades:
+                    - id: "eth-mainnet:0x1294b6687d147d62d45524fe1c1705b921632d754d974d8b223e952e9b2aaa48:639"
+                      blockNumber: 26400814
+                      timestamp: "2026-11-12T18:59:59Z"
+                      side: "buy"
+                      trader: "0x2afaede2cc20f05766a42efaea85680afe81f6dc"
+                      tokenIn:
+                        address: "eth-mainnet:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+                        quantity: "0.000445940826243452"
+                        priceUsd: "2014"
+                      tokenOut:
+                        address: "eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+                        quantity: "0.898527"
+                        priceUsd: "0.999552405274758"
+                      volumeUsd: "0.898124824054312"
+                      isAnomalous: false
+                      pool:
+                        id: "eth-mainnet:0xe0554a476a092703abdb3ef35c80e0d76d32939f"
+                        poolIdType: "address"
+                      dex:
+                        id: "uniswap-v3"
+                        name: "Uniswap V3"
+                  pageKey: null
         "400":
           $ref: "#/components/responses/Error400"
         "401":
@@ -981,18 +896,16 @@ paths:
           $ref: "#/components/responses/Error404"
         "429":
           $ref: "#/components/responses/Error429"
-        "503":
-          $ref: "#/components/responses/Error503"
-      x-shape-pending: true
-  /{apiKey}/pools/new:
+        "500":
+          $ref: "#/components/responses/Error500"
+  /pools/new:
     get:
       summary: "Get new pools"
       operationId: "get-new-pools"
       tags:
         - "Discovery"
-      description: "Find recently created pools. Pages contain up to 20 pools. Pass pageKey back unchanged with the same filters."
+      description: "Recently created pools, newest first, 20 per page. Without network, pools on networks the API doesn't support are left out, so a page can have fewer than 20 pools and still have a pageKey."
       parameters:
-        - $ref: "#/components/parameters/apiKey"
         - $ref: "#/components/parameters/optionalNetwork"
         - $ref: "#/components/parameters/pageKey"
       responses:
@@ -1004,90 +917,93 @@ paths:
                 $ref: "#/components/schemas/PoolsResponse"
               example:
                 data:
-                  - network: "eth-mainnet"
-                    poolAddress: "0xc5b0026600e141385079e2843743f36e6247eb5a"
-                    dex:
-                      id: "uniswap-v2"
-                      name: "Uniswap V2"
-                    baseToken:
-                      network: "eth-mainnet"
-                      tokenAddress: "0x4826c00be586c44ac4ebaaf5039e5d7d7cbdd312"
-                      logoUrl: null
-                    quoteToken:
-                      network: "eth-mainnet"
-                      tokenAddress: "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
-                      logoUrl: null
-                    priceUsd: "0.0000000000967878309843924"
-                    quotePriceUsd: "2011.94"
-                    priceInQuote: "0.00000000000000002208395356"
-                    liquidityUsd: "0.00005094594366"
-                    fdvUsd: "0.6678360338"
-                    marketCapUsd: null
-                    createdAt: "2026-11-12T18:52:23Z"
-                    priceChangePercent:
-                      m5: "-99.95"
-                      m15: "-99.935"
-                      m30: "-99.935"
-                      h1: "-99.935"
-                      h6: "-99.935"
-                      h24: "-99.935"
-                    volumeUsd:
-                      m5: "68.279325211"
-                      m15: "205.849682211"
-                      m30: "205.849682211"
-                      h1: "205.849682211"
-                      h6: "205.849682211"
-                      h24: "205.849682211"
-                    txns:
-                      m5:
-                        buys: 2
-                        sells: 1
-                        buyers: 2
-                        sellers: 1
-                      m15:
-                        buys: 6
-                        sells: 1
-                        buyers: 6
-                        sellers: 1
-                      m30:
-                        buys: 6
-                        sells: 1
-                        buyers: 6
-                        sellers: 1
-                      h1:
-                        buys: 6
-                        sells: 1
-                        buyers: 6
-                        sellers: 1
-                      h6:
-                        buys: 6
-                        sells: 1
-                        buyers: 6
-                        sellers: 1
-                      h24:
-                        buys: 6
-                        sells: 1
-                        buyers: 6
-                        sellers: 1
-                pageKey: null
+                  pools:
+                    - id: "eth-mainnet:0xc5b0026600e141385079e2843743f36e6247eb5a"
+                      poolIdType: "address"
+                      name: null
+                      dex:
+                        id: "uniswap-v2"
+                        name: "Uniswap V2"
+                      baseToken:
+                        address: "eth-mainnet:0x4826c00be586c44ac4ebaaf5039e5d7d7cbdd312"
+                        name: null
+                        symbol: null
+                        decimals: null
+                      quoteToken:
+                        address: "eth-mainnet:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+                        name: null
+                        symbol: null
+                        decimals: null
+                      quoteTokens: null
+                      priceUsd: "0.0000000000967878309843924"
+                      quotePriceUsd: "2011.94"
+                      priceInQuote: "0.00000000000000002208395356"
+                      liquidityUsd: "0.00005094594366"
+                      fdvUsd: "0.6678360338"
+                      marketCapUsd: null
+                      createdAt: "2026-11-12T18:52:23Z"
+                      priceChangePercent:
+                        last5m: "-99.95"
+                        last15m: "-99.935"
+                        last30m: "-99.935"
+                        last1h: "-99.935"
+                        last6h: "-99.935"
+                        last24h: "-99.935"
+                      volumeUsd:
+                        last5m: "68.279325211"
+                        last15m: "205.849682211"
+                        last30m: "205.849682211"
+                        last1h: "205.849682211"
+                        last6h: "205.849682211"
+                        last24h: "205.849682211"
+                      txns:
+                        last5m:
+                          buys: 2
+                          sells: 1
+                          buyers: 2
+                          sellers: 1
+                        last15m:
+                          buys: 6
+                          sells: 1
+                          buyers: 6
+                          sellers: 1
+                        last30m:
+                          buys: 6
+                          sells: 1
+                          buyers: 6
+                          sellers: 1
+                        last1h:
+                          buys: 6
+                          sells: 1
+                          buyers: 6
+                          sellers: 1
+                        last6h:
+                          buys: 6
+                          sells: 1
+                          buyers: 6
+                          sellers: 1
+                        last24h:
+                          buys: 6
+                          sells: 1
+                          buyers: 6
+                          sellers: 1
+                  pageKey: null
         "400":
           $ref: "#/components/responses/Error400"
         "401":
           $ref: "#/components/responses/Error401"
         "429":
           $ref: "#/components/responses/Error429"
-        "503":
-          $ref: "#/components/responses/Error503"
-      x-shape-pending: true
-  /{apiKey}/pools/trending:
+        "500":
+          $ref: "#/components/responses/Error500"
+  /pools/trending:
     get:
       summary: "Get trending pools"
       operationId: "get-trending-pools"
       tags:
         - "Discovery"
-      description: "Find trending pools. Pages contain up to 20 pools. Pass pageKey back unchanged with the same filters."
+      description: "Trending pools, 20 per page. Without network, pools on networks the API doesn't support are left out, so a page can have fewer than 20 pools and still have a pageKey."
       parameters:
-        - $ref: "#/components/parameters/apiKey"
         - $ref: "#/components/parameters/optionalNetwork"
         - $ref: "#/components/parameters/window"
         - $ref: "#/components/parameters/pageKey"
@@ -1100,90 +1016,92 @@ paths:
                 $ref: "#/components/schemas/PoolsResponse"
               example:
                 data:
-                  - network: "eth-mainnet"
-                    poolAddress: "0x49beea22a9e8dfb48e7895616da607f1a978536f0240e916d59633ed65eb1b01"
-                    dex:
-                      id: "uniswap-v4"
-                      name: "Uniswap V4"
-                    baseToken:
-                      network: "eth-mainnet"
-                      tokenAddress: "0x35ebe010cdd541284fcfd2f85992a392a488f989"
-                      logoUrl: null
-                    quoteToken:
-                      network: "eth-mainnet"
-                      tokenAddress: "0x0000000000000000000000000000000000000000"
-                      logoUrl: null
-                    priceUsd: "0.0190428942492611"
-                    quotePriceUsd: "2014"
-                    priceInQuote: "0.000009455260303"
-                    liquidityUsd: "391360.2786"
-                    fdvUsd: "19200953.22"
-                    marketCapUsd: "19200953.22"
-                    createdAt: "2026-11-10T01:58:47Z"
-                    priceChangePercent:
-                      m5: "0.731"
-                      m15: "3.29"
-                      m30: "2.41"
-                      h1: "1.136"
-                      h6: "1.322"
-                      h24: "14.858"
-                    volumeUsd:
-                      m5: "6058.2238300272"
-                      m15: "15898.8125011008"
-                      m30: "27349.1442260286"
-                      h1: "62387.6841756823"
-                      h6: "375201.160454962"
-                      h24: "2382496.3082293"
-                    txns:
-                      m5:
-                        buys: 5
-                        sells: 2
-                        buyers: 5
-                        sellers: 2
-                      m15:
-                        buys: 17
-                        sells: 5
-                        buyers: 17
-                        sellers: 5
-                      m30:
-                        buys: 24
-                        sells: 9
-                        buyers: 24
-                        sellers: 9
-                      h1:
-                        buys: 49
-                        sells: 22
-                        buyers: 45
-                        sellers: 20
-                      h6:
-                        buys: 288
-                        sells: 133
-                        buyers: 261
-                        sellers: 110
-                      h24:
-                        buys: 1993
-                        sells: 918
-                        buyers: 574
-                        sellers: 395
-                pageKey: null
+                  pools:
+                    - id: "eth-mainnet:0x49beea22a9e8dfb48e7895616da607f1a978536f0240e916d59633ed65eb1b01"
+                      poolIdType: "poolKeyHash"
+                      name: null
+                      dex:
+                        id: "uniswap-v4"
+                        name: "Uniswap V4"
+                      baseToken:
+                        address: "eth-mainnet:0x35ebe010cdd541284fcfd2f85992a392a488f989"
+                        name: null
+                        symbol: null
+                        decimals: null
+                      quoteToken:
+                        address: "eth-mainnet:0x0000000000000000000000000000000000000000"
+                        name: null
+                        symbol: null
+                        decimals: null
+                      quoteTokens: null
+                      priceUsd: "0.0190428942492611"
+                      quotePriceUsd: "2014"
+                      priceInQuote: "0.000009455260303"
+                      liquidityUsd: "391360.2786"
+                      fdvUsd: "19200953.22"
+                      marketCapUsd: "19200953.22"
+                      createdAt: "2026-11-10T01:58:47Z"
+                      priceChangePercent:
+                        last5m: "0.731"
+                        last15m: "3.29"
+                        last30m: "2.41"
+                        last1h: "1.136"
+                        last6h: "1.322"
+                        last24h: "14.858"
+                      volumeUsd:
+                        last5m: "6058.2238300272"
+                        last15m: "15898.8125011008"
+                        last30m: "27349.1442260286"
+                        last1h: "62387.6841756823"
+                        last6h: "375201.160454962"
+                        last24h: "2382496.3082293"
+                      txns:
+                        last5m:
+                          buys: 5
+                          sells: 2
+                          buyers: 5
+                          sellers: 2
+                        last15m:
+                          buys: 17
+                          sells: 5
+                          buyers: 17
+                          sellers: 5
+                        last30m:
+                          buys: 24
+                          sells: 9
+                          buyers: 24
+                          sellers: 9
+                        last1h:
+                          buys: 49
+                          sells: 22
+                          buyers: 45
+                          sellers: 20
+                        last6h:
+                          buys: 288
+                          sells: 133
+                          buyers: 261
+                          sellers: 110
+                        last24h:
+                          buys: 1993
+                          sells: 918
+                          buyers: 574
+                          sellers: 395
+                  pageKey: null
         "400":
           $ref: "#/components/responses/Error400"
         "401":
           $ref: "#/components/responses/Error401"
         "429":
           $ref: "#/components/responses/Error429"
-        "503":
-          $ref: "#/components/responses/Error503"
-      x-shape-pending: true
-  /{apiKey}/pools/screener:
+        "500":
+          $ref: "#/components/responses/Error500"
+  /pools/screener:
     post:
       summary: "Screen pools"
       operationId: "screen-pools"
       tags:
         - "Discovery"
-      description: "Filter pools. Pages contain up to 20 pools. Pass pageKey back unchanged with the same filters. dexes is valid only when exactly one network is given."
-      parameters:
-        - $ref: "#/components/parameters/apiKey"
+      description: "Pools that match filters, 20 per page. Send pageKey in the body with the same filters. Not available on HyperEVM."
       responses:
         "200":
           description: "Successful response."
@@ -1193,87 +1111,85 @@ paths:
                 $ref: "#/components/schemas/PoolsResponse"
               example:
                 data:
-                  - network: "eth-mainnet"
-                    poolAddress: "0xe0554a476a092703abdb3ef35c80e0d76d32939f"
-                    dex:
-                      id: "uniswap-v3"
-                      name: "Uniswap V3"
-                    baseToken:
-                      network: "eth-mainnet"
-                      tokenAddress: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
-                      name: "USD Coin"
-                      symbol: "USDC"
-                      decimals: 6
-                      logoUrl: null
-                    quoteToken:
-                      network: "eth-mainnet"
-                      tokenAddress: "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
-                      name: "Wrapped Ether"
-                      symbol: "WETH"
-                      decimals: 18
-                      logoUrl: null
-                    name: "USDC/WETH 0.01%"
-                    priceUsd: "0.999552405274758"
-                    quotePriceUsd: "2014"
-                    priceInQuote: "0.0004962279397"
-                    liquidityUsd: "8172394.3062"
-                    fdvUsd: "45053039236.2708"
-                    marketCapUsd: "69472186386.0982"
-                    createdAt: "2021-12-30T20:32:10Z"
-                    priceChangePercent:
-                      m5: "0.003"
-                      m15: "-0.224"
-                      m30: "-0.064"
-                      h1: "0.033"
-                      h6: "-0.059"
-                      h24: "-0.087"
-                    volumeUsd:
-                      m5: "46087.2737492877"
-                      m15: "272592.481159243"
-                      m30: "773804.723511211"
-                      h1: "1250083.43979649"
-                      h6: "15040921.6924359"
-                      h24: "42529021.475937"
-                    txns:
-                      m5:
-                        buys: 23
-                        sells: 24
-                        buyers: 22
-                        sellers: 22
-                      m15:
-                        buys: 64
-                        sells: 126
-                        buyers: 51
-                        sellers: 92
-                      m30:
-                        buys: 169
-                        sells: 235
-                        buyers: 126
-                        sellers: 159
-                      h1:
-                        buys: 326
-                        sells: 399
-                        buyers: 228
-                        sellers: 248
-                      h6:
-                        buys: 1926
-                        sells: 2177
-                        buyers: 978
-                        sellers: 1048
-                      h24:
-                        buys: 7375
-                        sells: 8990
-                        buyers: 2772
-                        sellers: 2771
-                pageKey: null
+                  pools:
+                    - id: "eth-mainnet:0xe0554a476a092703abdb3ef35c80e0d76d32939f"
+                      poolIdType: "address"
+                      name: "USDC/WETH 0.01%"
+                      dex:
+                        id: "uniswap-v3"
+                        name: "Uniswap V3"
+                      baseToken:
+                        address: "eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+                        name: "USD Coin"
+                        symbol: "USDC"
+                        decimals: 6
+                      quoteToken:
+                        address: "eth-mainnet:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+                        name: "Wrapped Ether"
+                        symbol: "WETH"
+                        decimals: 18
+                      quoteTokens: null
+                      priceUsd: "0.999552405274758"
+                      quotePriceUsd: "2014"
+                      priceInQuote: "0.0004962279397"
+                      liquidityUsd: "8172394.3062"
+                      fdvUsd: "45053039236.2708"
+                      marketCapUsd: "69472186386.0982"
+                      createdAt: "2021-12-30T20:32:10Z"
+                      priceChangePercent:
+                        last5m: "0.003"
+                        last15m: "-0.224"
+                        last30m: "-0.064"
+                        last1h: "0.033"
+                        last6h: "-0.059"
+                        last24h: "-0.087"
+                      volumeUsd:
+                        last5m: "46087.2737492877"
+                        last15m: "272592.481159243"
+                        last30m: "773804.723511211"
+                        last1h: "1250083.43979649"
+                        last6h: "15040921.6924359"
+                        last24h: "42529021.475937"
+                      txns:
+                        last5m:
+                          buys: 23
+                          sells: 24
+                          buyers: 22
+                          sellers: 22
+                        last15m:
+                          buys: 64
+                          sells: 126
+                          buyers: 51
+                          sellers: 92
+                        last30m:
+                          buys: 169
+                          sells: 235
+                          buyers: 126
+                          sellers: 159
+                        last1h:
+                          buys: 326
+                          sells: 399
+                          buyers: 228
+                          sellers: 248
+                        last6h:
+                          buys: 1926
+                          sells: 2177
+                          buyers: 978
+                          sellers: 1048
+                        last24h:
+                          buys: 7375
+                          sells: 8990
+                          buyers: 2772
+                          sellers: 2771
+                  pageKey: null
         "400":
           $ref: "#/components/responses/Error400"
         "401":
           $ref: "#/components/responses/Error401"
         "429":
           $ref: "#/components/responses/Error429"
-        "503":
-          $ref: "#/components/responses/Error503"
+        "500":
+          $ref: "#/components/responses/Error500"
       requestBody:
         required: true
         content:
@@ -1283,20 +1199,18 @@ paths:
             example:
               networks:
                 - "eth-mainnet"
-              minLiquidityUsd: "100000"
+              minLiquidityUsd: 100000
               sortBy: "volumeUsdH24Desc"
-      x-shape-pending: true
-  /{apiKey}/search:
+  /pools/search:
     get:
       summary: "Search pools"
       operationId: "search-pools"
       tags:
         - "Discovery"
-      description: "Search pools by query, optionally restricted to one network. Pass pageKey back unchanged with the same filters."
+      description: "Pools matching a token name, symbol, or address, or a pool address, 20 per page."
       parameters:
-        - $ref: "#/components/parameters/apiKey"
         - $ref: "#/components/parameters/query"
-        - $ref: "#/components/parameters/searchNetworks"
+        - $ref: "#/components/parameters/optionalNetwork"
         - $ref: "#/components/parameters/pageKey"
       responses:
         "200":
@@ -1307,95 +1221,99 @@ paths:
                 $ref: "#/components/schemas/PoolsResponse"
               example:
                 data:
-                  - network: "eth-mainnet"
-                    poolAddress: "0x667701e51b4d1ca244f17c78f7ab8744b4c99f9b"
-                    dex:
-                      id: "fluid"
-                      name: "Fluid"
-                    baseToken:
-                      network: "eth-mainnet"
-                      tokenAddress: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
-                      logoUrl: null
-                    quoteToken:
-                      network: "eth-mainnet"
-                      tokenAddress: "0xdac17f958d2ee523a2206206994597c13d831ec7"
-                      logoUrl: null
-                    priceUsd: "0.998637171331949"
-                    quotePriceUsd: "1.00113784173239"
-                    priceInQuote: "0.9975021717"
-                    liquidityUsd: "34074196.3114"
-                    fdvUsd: "45018373948.7983"
-                    marketCapUsd: "69418732205.1319"
-                    createdAt: "2025-09-18T08:28:30Z"
-                    priceChangePercent:
-                      m5: "-0.014"
-                      m15: "-0.279"
-                      m30: "-0.179"
-                      h1: "-0.094"
-                      h6: "-0.129"
-                      h24: "-0.088"
-                    volumeUsd:
-                      m5: "114507.6254678"
-                      m15: "233860.501446452"
-                      m30: "805657.226109957"
-                      h1: "1238940.35415048"
-                      h6: "60797774.6570066"
-                      h24: "117816901.001841"
-                    txns:
-                      m5:
-                        buys: 1
-                        sells: 2
-                        buyers: 1
-                        sellers: 2
-                      m15:
-                        buys: 4
-                        sells: 6
-                        buyers: 4
-                        sellers: 5
-                      m30:
-                        buys: 12
-                        sells: 11
-                        buyers: 10
-                        sellers: 7
-                      h1:
-                        buys: 22
-                        sells: 20
-                        buyers: 17
-                        sellers: 12
-                      h6:
-                        buys: 180
-                        sells: 188
-                        buyers: 61
-                        sellers: 51
-                      h24:
-                        buys: 639
-                        sells: 523
-                        buyers: 111
-                        sellers: 89
-                pageKey: null
+                  pools:
+                    - id: "eth-mainnet:0x667701e51b4d1ca244f17c78f7ab8744b4c99f9b"
+                      poolIdType: "address"
+                      name: null
+                      dex:
+                        id: "fluid"
+                        name: "Fluid"
+                      baseToken:
+                        address: "eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+                        name: null
+                        symbol: null
+                        decimals: null
+                      quoteToken:
+                        address: "eth-mainnet:0xdac17f958d2ee523a2206206994597c13d831ec7"
+                        name: null
+                        symbol: null
+                        decimals: null
+                      quoteTokens: null
+                      priceUsd: "0.998637171331949"
+                      quotePriceUsd: "1.00113784173239"
+                      priceInQuote: "0.9975021717"
+                      liquidityUsd: "34074196.3114"
+                      fdvUsd: "45018373948.7983"
+                      marketCapUsd: "69418732205.1319"
+                      createdAt: "2025-09-18T08:28:30Z"
+                      priceChangePercent:
+                        last5m: "-0.014"
+                        last15m: "-0.279"
+                        last30m: "-0.179"
+                        last1h: "-0.094"
+                        last6h: "-0.129"
+                        last24h: "-0.088"
+                      volumeUsd:
+                        last5m: "114507.6254678"
+                        last15m: "233860.501446452"
+                        last30m: "805657.226109957"
+                        last1h: "1238940.35415048"
+                        last6h: "60797774.6570066"
+                        last24h: "117816901.001841"
+                      txns:
+                        last5m:
+                          buys: 1
+                          sells: 2
+                          buyers: 1
+                          sellers: 2
+                        last15m:
+                          buys: 4
+                          sells: 6
+                          buyers: 4
+                          sellers: 5
+                        last30m:
+                          buys: 12
+                          sells: 11
+                          buyers: 10
+                          sellers: 7
+                        last1h:
+                          buys: 22
+                          sells: 20
+                          buyers: 17
+                          sellers: 12
+                        last6h:
+                          buys: 180
+                          sells: 188
+                          buyers: 61
+                          sellers: 51
+                        last24h:
+                          buys: 639
+                          sells: 523
+                          buyers: 111
+                          sellers: 89
+                  pageKey: null
         "400":
           $ref: "#/components/responses/Error400"
         "401":
           $ref: "#/components/responses/Error401"
         "429":
           $ref: "#/components/responses/Error429"
-        "503":
-          $ref: "#/components/responses/Error503"
-      x-shape-pending: true
-  /{apiKey}/wallets/{network}/{address}/trades:
+        "500":
+          $ref: "#/components/responses/Error500"
+  /wallets/{network}/{address}/trades:
     get:
       summary: "Get wallet trades"
       operationId: "get-wallet-trades"
       tags:
         - "Wallets"
-      description: "Read individual trades. Provide from and to together, or omit both. The maximum range is exactly 30 days. Pass pageKey back unchanged with the same filters. EVM and Solana networks are supported."
+      description: "A wallet's trades on one network, newest first. Without from and to, the last 7 days."
       parameters:
-        - $ref: "#/components/parameters/apiKey"
         - $ref: "#/components/parameters/network"
         - $ref: "#/components/parameters/address"
         - $ref: "#/components/parameters/from"
         - $ref: "#/components/parameters/to"
         - $ref: "#/components/parameters/tradePageSize"
+        - $ref: "#/components/parameters/includeAnomalous"
         - $ref: "#/components/parameters/pageKey"
       responses:
         "200":
@@ -1406,28 +1324,29 @@ paths:
                 $ref: "#/components/schemas/TradesResponse"
               example:
                 data:
-                  - network: "eth-mainnet"
-                    id: "eth-mainnet:0x251c4bd55b410904d33eee861f15a21585e68ac390ec9867715eca47eccc4a7c:195"
-                    txHash: "0x251c4bd55b410904d33eee861f15a21585e68ac390ec9867715eca47eccc4a7c"
-                    blockNumber: 26400797
-                    timestamp: "2026-11-12T18:56:35Z"
-                    side: "buy"
-                    trader: "0x8e92d28216ac924bbf01f2e7fe4fffd575ec3f17"
-                    tokenIn:
-                      address: "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
-                      amount: "0.0497594650888277"
-                      priceUsd: "2012.14"
-                    tokenOut:
-                      address: "0x43dfc4159d86f3a37a5a4b3d4580b888ad7d4ddd"
-                      amount: "3605.5573289403"
-                      priceUsd: "0.0277690800476776"
-                    volumeUsd: "100.123010083834"
-                    isAnomalous: false
-                    poolAddress: "0x68fa181c720c07b7ff7412220e2431ce90a65a14"
-                    dex:
-                      id: "uniswap-v2"
-                      name: "Uniswap V2"
-                pageKey: null
+                  trades:
+                    - id: "eth-mainnet:0x251c4bd55b410904d33eee861f15a21585e68ac390ec9867715eca47eccc4a7c:195"
+                      blockNumber: 26400797
+                      timestamp: "2026-11-12T18:56:35Z"
+                      side: "buy"
+                      trader: "0x8e92d28216ac924bbf01f2e7fe4fffd575ec3f17"
+                      tokenIn:
+                        address: "eth-mainnet:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+                        quantity: "0.0497594650888277"
+                        priceUsd: "2012.14"
+                      tokenOut:
+                        address: "eth-mainnet:0x43dfc4159d86f3a37a5a4b3d4580b888ad7d4ddd"
+                        quantity: "3605.5573289403"
+                        priceUsd: "0.0277690800476776"
+                      volumeUsd: "100.123010083834"
+                      isAnomalous: false
+                      pool:
+                        id: "eth-mainnet:0x68fa181c720c07b7ff7412220e2431ce90a65a14"
+                        poolIdType: "address"
+                      dex:
+                        id: "uniswap-v2"
+                        name: "Uniswap V2"
+                  pageKey: null
         "400":
           $ref: "#/components/responses/Error400"
         "401":
@@ -1436,18 +1355,16 @@ paths:
           $ref: "#/components/responses/Error404"
         "429":
           $ref: "#/components/responses/Error429"
-        "503":
-          $ref: "#/components/responses/Error503"
-      x-shape-pending: true
-  /{apiKey}/wallets/{address}/pnl:
+        "500":
+          $ref: "#/components/responses/Error500"
+  /wallets/{address}/pnl:
     get:
       summary: "Get wallet PnL"
       operationId: "get-wallet-pnl"
       tags:
         - "Wallets"
-      description: "Read lifetime PnL with methodology: average_cost. All requested networks must be EVM, or solana-mainnet alone. Pagination applies to token rows. Pass pageKey back unchanged with the same filters."
+      description: "A wallet's lifetime realized and unrealized PnL: in total, per network, and per token. Token rows are paged."
       parameters:
-        - $ref: "#/components/parameters/apiKey"
         - $ref: "#/components/parameters/address"
         - $ref: "#/components/parameters/walletNetworks"
         - $ref: "#/components/parameters/sortBy"
@@ -1470,8 +1387,7 @@ paths:
                       realizedPnlUsd: "307281.7738573944"
                       unrealizedPnlUsd: "-32173.192627546752"
                   tokens:
-                    - network: "eth-mainnet"
-                      tokenAddress: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+                    - address: "eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
                       name: "USD Coin"
                       symbol: "USDC"
                       decimals: 6
@@ -1479,14 +1395,14 @@ paths:
                       unrealizedPnlUsd: null
                       avgBuyPriceUsd: "1.00008003779010492"
                       avgSellPriceUsd: "0.99995091219689819"
-                      boughtAmount: "249331.78984799996"
-                      soldAmount: "546430.9827609999"
-                      boughtUsd: "249351.7458134623"
-                      soldUsd: "546404.1596645094"
                       buyCount: 4819
                       sellCount: 9514
+                      boughtQuantity: "249331.78984799996"
+                      soldQuantity: "546430.9827609999"
+                      boughtUsd: "249351.7458134623"
+                      soldUsd: "546404.1596645094"
                   methodology: "average_cost"
-                pageKey: null
+                  pageKey: null
         "400":
           $ref: "#/components/responses/Error400"
         "401":
@@ -1495,48 +1411,224 @@ paths:
           $ref: "#/components/responses/Error404"
         "429":
           $ref: "#/components/responses/Error429"
+        "500":
+          $ref: "#/components/responses/Error500"
+  /wallets/{address}/defi-positions:
+    get:
+      summary: "Get wallet DeFi positions"
+      operationId: "get-wallet-defi-positions"
+      tags:
+        - "Wallets"
+      description: "A wallet's positions inside DeFi protocols: lending deposits and loans, liquidity, staking, locked tokens, and claimable rewards, highest value first. Tokens held directly in the wallet aren't included, and spam is left out."
+      parameters:
+        - $ref: "#/components/parameters/address"
+        - $ref: "#/components/parameters/defiNetworks"
+      responses:
+        "200":
+          description: "Successful response."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefiPositionsResponse"
+              example:
+                data:
+                  address: "0x176f3dab24a159341c0509bb36b833e7fdd0a132"
+                  positions:
+                    - network: "eth-mainnet"
+                      dapp:
+                        id: "aave-pool-v3"
+                        name: "AAVE V3"
+                      positionType: "deposit"
+                      name: "Aave V3 Lending"
+                      poolAddress: "eth-mainnet:0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2"
+                      token:
+                        address: "eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+                        symbol: "USDC"
+                        name: "USDC"
+                        decimals: 6
+                      quantity: "501817123.584333"
+                      tokenPriceUsd: "0.999748"
+                      valueUsd: "501690665.66918975"
+                      valueChange1dUsd: "-51185.34660559893"
+                      valueChange1dPercent: "-0.010201530229536626"
+                      lastUpdated: "2026-12-07T13:41:47Z"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "429":
+          $ref: "#/components/responses/Error429"
+        "500":
+          $ref: "#/components/responses/Error500"
         "503":
-          $ref: "#/components/responses/Error503"
-      x-shape-pending: true
+          $ref: "#/components/responses/Error503NotReady"
+  /wallets/{address}/balance-chart:
+    get:
+      summary: "Get wallet balance chart"
+      operationId: "get-wallet-balance-chart"
+      tags:
+        - "Wallets"
+      description: "The USD value of the tokens held directly in a wallet over a period, oldest first. DeFi positions aren't included."
+      parameters:
+        - $ref: "#/components/parameters/address"
+        - $ref: "#/components/parameters/period"
+        - $ref: "#/components/parameters/walletNetworks"
+      responses:
+        "200":
+          description: "Successful response."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BalanceChartResponse"
+              example:
+                data:
+                  address: "0x176f3dab24a159341c0509bb36b833e7fdd0a132"
+                  period: "1w"
+                  beginAt: "2026-12-01T17:30:00Z"
+                  endAt: "2026-12-08T17:30:00Z"
+                  points:
+                    - timestamp: "2026-12-01T17:30:00Z"
+                      valueUsd: "1073962492.7900798"
+                    - timestamp: "2026-12-01T18:00:00Z"
+                      valueUsd: "1073329638.3167069"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "429":
+          $ref: "#/components/responses/Error429"
+        "500":
+          $ref: "#/components/responses/Error500"
+        "503":
+          $ref: "#/components/responses/Error503NotReady"
+  /dapps:
+    get:
+      summary: "List dapps"
+      operationId: "list-dapps"
+      tags:
+        - "Dapps"
+      description: "Every dapp a DeFi position can name, 100 per page."
+      parameters:
+        - $ref: "#/components/parameters/pageKey"
+      responses:
+        "200":
+          description: "Successful response."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DappsResponse"
+              example:
+                data:
+                  dapps:
+                    - id: "0vix"
+                      name: "0VIX"
+                      description: "0VIX is an open-source lending and borrowing protocol enhanced with veTokenomics"
+                      url: "https://www.0vix.com"
+                    - id: "0x"
+                      name: "0x"
+                      description: "Open-source, decentralized exchange infrastructure that enables the exchange of tokenized assets on multiple blockchains."
+                      url: "https://www.0x.org/"
+                  pageKey: "Adgr9GMh_4RCH3ZmFbIjUbhum0DmhYbXkNHZSkGM"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "429":
+          $ref: "#/components/responses/Error429"
+        "500":
+          $ref: "#/components/responses/Error500"
+  /dapps/{dappId}:
+    get:
+      summary: "Get dapp"
+      operationId: "get-dapp"
+      tags:
+        - "Dapps"
+      description: "One dapp."
+      parameters:
+        - $ref: "#/components/parameters/dappId"
+      responses:
+        "200":
+          description: "Successful response."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DappResponse"
+              example:
+                data:
+                  id: "uniswap-v3"
+                  name: "Uniswap V3"
+                  description: "A fully decentralized protocol for automated liquidity provision on Ethereum. V2"
+                  url: "https://uniswap.org/"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "429":
+          $ref: "#/components/responses/Error429"
+        "500":
+          $ref: "#/components/responses/Error500"
 components:
+  securitySchemes:
+    bearerAuth:
+      type: "http"
+      scheme: "bearer"
+      description: "Your Alchemy API key, sent as `Authorization: Bearer <key>`."
   parameters:
-    apiKey:
-      name: "apiKey"
-      in: "path"
-      required: true
-      description: "Alchemy API key."
-      schema:
-        type: "string"
     network:
       name: "network"
       in: "path"
       required: true
-      description: "Alchemy network slug."
+      description: "Network, such as eth-mainnet."
       schema:
         $ref: "#/components/schemas/Network"
     holderNetwork:
       name: "network"
       in: "path"
       required: true
-      description: "Alchemy network slug. Not yet supported on HyperEVM."
+      description: "Network, such as eth-mainnet. Not available on HyperEVM."
       schema:
         $ref: "#/components/schemas/HolderNetwork"
+    queryNetwork:
+      name: "network"
+      in: "query"
+      required: true
+      description: "The network every address or id in the request is on."
+      schema:
+        $ref: "#/components/schemas/Network"
     tokenAddress:
       name: "tokenAddress"
       in: "path"
       required: true
-      description: "Token contract address."
+      description: "Token contract address (mint address on Solana)."
       schema:
         type: "string"
       example: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
-    poolAddress:
-      name: "poolAddress"
+    addresses:
+      name: "addresses"
+      in: "query"
+      required: true
+      description: "Comma-separated token addresses, up to 50."
+      schema:
+        type: "string"
+      example: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48,0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+    poolId:
+      name: "poolId"
       in: "path"
       required: true
-      description: "Pool address or identifier."
+      description: "Pool address, or for pools inside a pool manager such as Uniswap V4, the 32-byte pool-key hash."
       schema:
         type: "string"
       example: "0xe0554a476a092703abdb3ef35c80e0d76d32939f"
+    poolIds:
+      name: "poolIds"
+      in: "query"
+      required: true
+      description: "Comma-separated pool ids, up to 50, each as poolId takes it."
+      schema:
+        type: "string"
+      example: "0xe0554a476a092703abdb3ef35c80e0d76d32939f,0xbebc44782c7db0a1a60cb6fe97d0b483032ff1c7"
     address:
       name: "address"
       in: "path"
@@ -1549,24 +1641,32 @@ components:
       name: "pageKey"
       in: "query"
       required: false
-      description: "Opaque page key. Pass back unchanged with the same filters; omit on the first request."
+      description: "The pageKey from the previous response. Omit for the first page, and send the same filters with it. A key expires after 1 hour; an expired key, or one sent with different filters, returns INVALID_PARAMETER."
       schema:
         type: "string"
     tradePageSize:
       name: "pageSize"
       in: "query"
       required: false
-      description: "Number of trades per page."
+      description: "Trades per page."
       schema:
         type: "integer"
         minimum: 1
         maximum: 300
         default: 100
+    includeAnomalous:
+      name: "includeAnomalous"
+      in: "query"
+      required: false
+      description: "Also return trades flagged as anomalous, with isAnomalous true."
+      schema:
+        type: "boolean"
+        default: false
     pageSize:
       name: "pageSize"
       in: "query"
       required: false
-      description: "Maximum rows per page."
+      description: "Token rows per page."
       schema:
         type: "integer"
         minimum: 1
@@ -1576,40 +1676,37 @@ components:
       name: "from"
       in: "query"
       required: false
-      description: "Range start, ISO 8601 UTC or Unix seconds. Provide from and to together, or omit both. Maximum range: exactly 30 days."
+      description: "Start of the range: Unix seconds or ISO 8601. A time without an offset, or a date, is read as UTC. Send with to; the range can be at most 30 days."
       schema:
         oneOf:
           - type: "string"
-            format: "date-time"
           - type: "integer"
             minimum: 0
     to:
       name: "to"
       in: "query"
       required: false
-      description: "Range end, ISO 8601 UTC or Unix seconds. Provide from and to together, or omit both. Maximum range: exactly 30 days."
+      description: "End of the range: Unix seconds or ISO 8601. A time without an offset, or a date, is read as UTC. Send with from; the range can be at most 30 days."
       schema:
         oneOf:
           - type: "string"
-            format: "date-time"
           - type: "integer"
             minimum: 0
     ohlcvTo:
       name: "to"
       in: "query"
       required: false
-      description: "Return entries before this time, in ISO 8601 UTC or Unix seconds."
+      description: "Return candles before this time: Unix seconds or ISO 8601. A time without an offset, or a date, is read as UTC. Omit for the latest candles."
       schema:
         oneOf:
           - type: "string"
-            format: "date-time"
           - type: "integer"
             minimum: 0
     interval:
       name: "interval"
       in: "query"
       required: true
-      description: "OHLCV interval."
+      description: "Length of each candle."
       schema:
         type: "string"
         enum:
@@ -1627,7 +1724,7 @@ components:
       name: "limit"
       in: "query"
       required: false
-      description: "Maximum number of OHLCV entries."
+      description: "Maximum number of candles."
       schema:
         type: "integer"
         minimum: 1
@@ -1636,7 +1733,7 @@ components:
       name: "limit"
       in: "query"
       required: false
-      description: "Maximum number of holders. Maximum 40 on solana-mainnet. No pagination."
+      description: "Number of holders to return. At most 40 on solana-mainnet."
       schema:
         type: "integer"
         minimum: 1
@@ -1645,7 +1742,7 @@ components:
       name: "days"
       in: "query"
       required: false
-      description: "Holder-history window."
+      description: "How far back the history goes."
       schema:
         type: "string"
         enum:
@@ -1656,14 +1753,14 @@ components:
       name: "network"
       in: "query"
       required: false
-      description: "Omit to return pools across supported networks."
+      description: "Only return pools on this network. Omit for every supported network."
       schema:
         $ref: "#/components/schemas/Network"
     window:
       name: "window"
       in: "query"
       required: false
-      description: "Trending window."
+      description: "Period trending is measured over."
       schema:
         type: "string"
         enum:
@@ -1675,16 +1772,40 @@ components:
       name: "networks"
       in: "query"
       required: true
-      description: "All networks must be EVM, or solana-mainnet alone."
+      description: "Comma-separated networks: EVM networks, or solana-mainnet alone. Mixing them returns INVALID_PARAMETER."
       schema:
-        $ref: "#/components/schemas/WalletNetworks"
-      style: "form"
-      explode: true
+        type: "string"
+      example: "eth-mainnet,base-mainnet"
+    defiNetworks:
+      name: "networks"
+      in: "query"
+      required: true
+      description: "Comma-separated EVM networks. arc-mainnet returns UNSUPPORTED_NETWORK."
+      schema:
+        type: "string"
+      example: "eth-mainnet,base-mainnet"
+    period:
+      name: "period"
+      in: "query"
+      required: true
+      description: "How far back the chart goes."
+      schema:
+        type: "string"
+        enum:
+          - "1h"
+          - "1d"
+          - "1w"
+          - "1m"
+          - "3m"
+          - "6m"
+          - "1y"
+          - "5y"
+          - "max"
     sortBy:
       name: "sortBy"
       in: "query"
       required: false
-      description: "Field used to sort token PnL rows."
+      description: "Sort token rows by this field, highest first."
       schema:
         type: "string"
         enum:
@@ -1696,22 +1817,18 @@ components:
       name: "query"
       in: "query"
       required: true
-      description: "Token name, symbol, address, or pool address."
+      description: "Token name, symbol, or address, or a pool address."
       schema:
         type: "string"
-    searchNetworks:
-      name: "networks"
-      in: "query"
-      required: false
-      description: "Optional. One network only."
+    dappId:
+      name: "dappId"
+      in: "path"
+      required: true
+      description: "Dapp id, such as aave-v3."
       schema:
-        type: "array"
-        items:
-          $ref: "#/components/schemas/Network"
-        minItems: 1
-        maxItems: 1
-      style: "form"
-      explode: true
+        type: "string"
+        pattern: "^[A-Za-z0-9._-]{1,64}$"
+      example: "uniswap-v3"
   schemas:
     Network:
       type: "string"
@@ -1729,7 +1846,6 @@ components:
         - "solana-mainnet"
         - "hyperliquid-mainnet"
       description: "Alchemy network slug. Coverage varies by endpoint. Unsupported networks return UNSUPPORTED_NETWORK."
-      x-shape-pending: true
     HolderNetwork:
       type: "string"
       enum:
@@ -1744,84 +1860,52 @@ components:
         - "robinhood-mainnet"
         - "arc-mainnet"
         - "solana-mainnet"
-      x-shape-pending: true
-    EvmNetwork:
-      type: "string"
-      enum:
-        - "eth-mainnet"
-        - "base-mainnet"
-        - "arb-mainnet"
-        - "opt-mainnet"
-        - "matic-mainnet"
-        - "bnb-mainnet"
-        - "avax-mainnet"
-        - "linea-mainnet"
-        - "robinhood-mainnet"
-        - "arc-mainnet"
-        - "hyperliquid-mainnet"
-      x-shape-pending: true
-    WalletNetworks:
-      oneOf:
-        - type: "array"
-          items:
-            $ref: "#/components/schemas/EvmNetwork"
-          minItems: 1
-          uniqueItems: true
-        - type: "array"
-          items:
-            type: "string"
-            enum:
-              - "solana-mainnet"
-          minItems: 1
-          maxItems: 1
-      description: "Required. Use only EVM networks, or solana-mainnet alone. Mixing VM families returns INVALID_ARGUMENT."
-      x-shape-pending: true
-    NetworkAddressItem:
-      type: "object"
-      required:
-        - "network"
-        - "address"
-      properties:
-        network:
-          $ref: "#/components/schemas/Network"
-        address:
-          type: "string"
-          description: "Public token or pool address."
-      x-shape-pending: true
+      description: "Alchemy network slug, for endpoints not yet supported on HyperEVM."
     TokenRef:
       type: "object"
       required:
-        - "network"
-        - "tokenAddress"
+        - "address"
+        - "name"
+        - "symbol"
+        - "decimals"
       properties:
-        network:
-          $ref: "#/components/schemas/Network"
-        tokenAddress:
+        address:
           type: "string"
+          description: "Token address, such as eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48."
         name:
-          type: "string"
-        symbol:
-          type: "string"
-        decimals:
-          type: "integer"
-          minimum: 0
-        logoUrl:
           type:
             - "string"
             - "null"
-          description: "URL to the token logo"
-      x-shape-pending: true
+        symbol:
+          type:
+            - "string"
+            - "null"
+        decimals:
+          type:
+            - "integer"
+            - "null"
+          minimum: 0
+          description: "Always null in OHLCV responses."
+    PoolIdType:
+      type:
+        - "string"
+        - "null"
+      enum:
+        - "address"
+        - "poolKeyHash"
+        - null
+      description: "What the pool id in id is: address when the pool is its own contract (an EVM contract or a Solana account), or poolKeyHash when it is a 32-byte pool-key hash in a singleton pool manager (such as Uniswap V4). Null when the format is not recognized."
     PoolRef:
       type: "object"
       required:
-        - "network"
-        - "poolAddress"
+        - "id"
+        - "poolIdType"
       properties:
-        network:
-          $ref: "#/components/schemas/Network"
-        poolAddress:
+        id:
           type: "string"
-      x-shape-pending: true
+          description: "Pool id, such as eth-mainnet:0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640."
+        poolIdType:
+          $ref: "#/components/schemas/PoolIdType"
     Dex:
       type: "object"
       required:
@@ -1829,52 +1913,48 @@ components:
         - "name"
       properties:
         id:
-          type: "string"
-          description: "DEX slug."
+          type:
+            - "string"
+            - "null"
+          description: "DEX slug, such as uniswap-v3."
         name:
-          type: "string"
-          description: "DEX display name."
-      x-shape-pending: true
+          type:
+            - "string"
+            - "null"
+          description: "Display name, such as Uniswap V3."
     WindowedDecimal:
       type: "object"
       properties:
-        m5:
+        last5m:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
-        m15:
+        last15m:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
-        m30:
+        last30m:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
-        h1:
+        last1h:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
-        h6:
+        last6h:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
-        h24:
+        last24h:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
-      x-shape-pending: true
     TxnCounts:
       type: "object"
       properties:
@@ -1883,264 +1963,309 @@ components:
             - "integer"
             - "null"
           minimum: 0
+          description: "Trades that bought the base token."
         sells:
           type:
             - "integer"
             - "null"
           minimum: 0
+          description: "Trades that sold the base token."
         buyers:
           type:
             - "integer"
             - "null"
           minimum: 0
+          description: "Distinct wallets that bought."
         sellers:
           type:
             - "integer"
             - "null"
           minimum: 0
-      x-shape-pending: true
+          description: "Distinct wallets that sold."
     Txns:
       type: "object"
       properties:
-        m5:
+        last5m:
           $ref: "#/components/schemas/TxnCounts"
-        m15:
+        last15m:
           $ref: "#/components/schemas/TxnCounts"
-        m30:
+        last30m:
           $ref: "#/components/schemas/TxnCounts"
-        h1:
+        last1h:
           $ref: "#/components/schemas/TxnCounts"
-        h6:
+        last6h:
           $ref: "#/components/schemas/TxnCounts"
-        h24:
+        last24h:
           $ref: "#/components/schemas/TxnCounts"
-      x-shape-pending: true
     PoolSummary:
       type: "object"
       required:
-        - "network"
-        - "poolAddress"
+        - "id"
+        - "poolIdType"
+        - "name"
+        - "dex"
+        - "baseToken"
+        - "quoteToken"
+        - "quoteTokens"
+        - "priceUsd"
+        - "quotePriceUsd"
+        - "priceInQuote"
+        - "liquidityUsd"
+        - "fdvUsd"
+        - "marketCapUsd"
+        - "createdAt"
+        - "priceChangePercent"
+        - "volumeUsd"
+        - "txns"
       properties:
-        network:
-          $ref: "#/components/schemas/Network"
-        poolAddress:
+        id:
           type: "string"
+          description: "Pool id, such as eth-mainnet:0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640. The part after the network is what poolId takes."
+        poolIdType:
+          $ref: "#/components/schemas/PoolIdType"
         name:
-          type: "string"
-          description: "Pool name in BASE/QUOTE fee% format; omitted when the fee is unknown."
+          type:
+            - "string"
+            - "null"
+          description: "Pool name, such as WETH / USDC 0.05%."
         dex:
           $ref: "#/components/schemas/Dex"
         baseToken:
-          $ref: "#/components/schemas/TokenRef"
+          description: "The pool’s base token: the token priceUsd, OHLCV, and a trade’s side refer to."
+          oneOf:
+            - $ref: "#/components/schemas/TokenRef"
+            - type: "null"
         quoteToken:
-          $ref: "#/components/schemas/TokenRef"
           description: "The pool’s primary quote token."
+          oneOf:
+            - $ref: "#/components/schemas/TokenRef"
+            - type: "null"
         quoteTokens:
-          type: "array"
+          type:
+            - "array"
+            - "null"
           items:
             $ref: "#/components/schemas/TokenRef"
-          description: "All quote tokens for a multi-token pool."
+          description: "Every quote token, for pools with more than two tokens; null for other pools."
         priceUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Price of the base token in USD."
+          description: "Base token price in USD."
         quotePriceUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Price of the quote token in USD."
+          description: "Quote token price in USD."
         priceInQuote:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Base token price in quote-token units."
+          description: "Base token price in quote tokens."
         liquidityUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Value of the tokens in the pool, in USD."
         fdvUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Base token's fully diluted valuation in USD."
         marketCapUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Base token's market cap in USD; null when its circulating supply isn't verified."
         feePercent:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Pool fee percentage. Returned by single and batch pool endpoints."
+          description: "Swap fee in percent, such as 0.05 for 0.05%. Only from Get pool and Get pools (batch)."
         createdAt:
           type:
             - "string"
             - "null"
           format: "date-time"
+          description: "When the pool was created."
         priceChangePercent:
           $ref: "#/components/schemas/WindowedDecimal"
+          description: "Base token price change over each window, in percent."
         volumeUsd:
           $ref: "#/components/schemas/WindowedDecimal"
+          description: "Trading volume over each window, in USD."
         txns:
           $ref: "#/components/schemas/Txns"
-      x-shape-pending: true
+          description: "Trade counts over each window."
     Token:
       type: "object"
       required:
-        - "network"
-        - "tokenAddress"
+        - "address"
+        - "name"
         - "symbol"
+        - "decimals"
         - "priceUsd"
+        - "marketCapUsd"
+        - "fdvUsd"
+        - "liquidityUsd"
+        - "volumeUsd"
+        - "totalSupply"
+        - "topPools"
       properties:
-        network:
-          $ref: "#/components/schemas/Network"
-        tokenAddress:
+        address:
           type: "string"
+          description: "Token address, such as eth-mainnet:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2."
         name:
-          type: "string"
-        symbol:
-          type: "string"
-        decimals:
-          type: "integer"
-          minimum: 0
-        logoUrl:
           type:
             - "string"
             - "null"
-          description: "URL to the token logo"
+        symbol:
+          type:
+            - "string"
+            - "null"
+        decimals:
+          type:
+            - "integer"
+            - "null"
+          minimum: 0
         priceUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Price in USD."
         marketCapUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Market cap in USD; null when the circulating supply isn't verified."
         fdvUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Fully diluted valuation in USD: price times total supply."
         liquidityUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Total liquidity across the token’s pools in USD."
+          description: "Value of this token held in all its pools, in USD. The other tokens in those pools aren't counted."
         volumeUsd:
           type: "object"
+          description: "Trading volume in USD."
           properties:
-            h24:
+            last24h:
               type:
                 - "string"
                 - "null"
               pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-              description: "Decimal string; null means unknown."
+              description: "Over the last 24 hours."
         totalSupply:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Total supply in human-readable token units."
+          description: "Total supply, in whole tokens."
         topPools:
           type: "array"
           items:
             $ref: "#/components/schemas/PoolRef"
-          description: "Pool references only. Present when include=topPools."
-      x-shape-pending: true
+          description: "The token's top pools; empty when it has none. Get pool returns their details."
     HolderDistribution:
-      type:
-        - "object"
-        - "null"
+      type: "object"
+      description: "Percent of the supply held, by holder rank."
       properties:
         top10:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Top 10 holders."
         ranks11To30:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Holders ranked 11 to 30."
         ranks31To50:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Holders ranked 31 to 50."
         rest:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
-      x-shape-pending: true
+          description: "All other holders."
     TokenMetadata:
       type: "object"
       required:
-        - "network"
-        - "tokenAddress"
+        - "address"
       properties:
-        network:
-          $ref: "#/components/schemas/Network"
-        tokenAddress:
+        address:
           type: "string"
+          description: "Token address, such as eth-mainnet:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2."
         name:
-          type: "string"
-        symbol:
-          type: "string"
-        decimals:
-          type: "integer"
-          minimum: 0
-        logoUrl:
           type:
             - "string"
             - "null"
-          description: "URL to the token logo"
+        symbol:
+          type:
+            - "string"
+            - "null"
+        decimals:
+          type:
+            - "integer"
+            - "null"
+          minimum: 0
         description:
           type:
             - "string"
             - "null"
+          description: "Project description."
         websites:
-          type: "array"
+          type:
+            - "array"
+            - "null"
+          description: "Project websites."
           items:
             type: "string"
         twitter:
           type:
             - "string"
             - "null"
+          description: "X (Twitter) handle."
         telegram:
           type:
             - "string"
             - "null"
+          description: "Telegram handle."
         discord:
           type:
             - "string"
             - "null"
+          description: "Discord URL."
         farcaster:
           type:
             - "string"
             - "null"
+          description: "Farcaster URL."
         categories:
-          type: "array"
+          type:
+            - "array"
+            - "null"
+          description: "Categories the token is listed under."
           items:
             type: "string"
         holders:
@@ -2151,106 +2276,134 @@ components:
                 - "integer"
                 - "null"
               minimum: 0
-            distribution:
+              description: "Number of holders."
+            distributionPercent:
               $ref: "#/components/schemas/HolderDistribution"
-            updatedAt:
+            lastUpdated:
               type:
                 - "string"
                 - "null"
               format: "date-time"
+              description: "When the holder data was last updated."
         security:
           type: "object"
           properties:
             isHoneypot:
               type:
                 - "boolean"
+                - "string"
                 - "null"
+              description: "Whether the token is a honeypot: it can be bought but not sold. \"unknown\" when it can't be checked, such as on Solana."
             mintAuthority:
               type:
                 - "string"
                 - "null"
+              description: "Solana: \"yes\" when an authority can still mint the token, \"no\" when none can. null on other networks."
             freezeAuthority:
               type:
                 - "string"
                 - "null"
-      x-shape-pending: true
+              description: "Solana: \"yes\" when an authority can freeze holders' token accounts, \"no\" when none can. null on other networks."
     TradeLeg:
       type: "object"
       required:
         - "address"
-        - "amount"
+        - "quantity"
         - "priceUsd"
       properties:
         address:
-          type: "string"
-        amount:
+          type:
+            - "string"
+            - "null"
+          description: "Token address, such as eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48."
+        quantity:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Quantity, in whole tokens."
         priceUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
-      x-shape-pending: true
+          description: "Token price in USD at the time of the trade."
     Trade:
       type: "object"
       required:
-        - "network"
         - "id"
-        - "txHash"
+        - "blockNumber"
         - "timestamp"
         - "side"
+        - "trader"
         - "tokenIn"
         - "tokenOut"
         - "volumeUsd"
+        - "isAnomalous"
+        - "pool"
+        - "dex"
       properties:
-        network:
-          $ref: "#/components/schemas/Network"
         id:
-          type: "string"
-          description: "Unique per swap. Format: {network}:{txHash}:{logIndex}."
-        txHash:
-          type: "string"
+          type:
+            - "string"
+            - "null"
+          description: "Unique per swap: {network}:{txHash}:{logIndex}."
         blockNumber:
-          type: "integer"
+          type:
+            - "integer"
+            - "null"
           minimum: 0
+          description: "Block the trade is in."
         timestamp:
-          type: "string"
+          type:
+            - "string"
+            - "null"
           format: "date-time"
+          description: "Time of the block."
         side:
-          type: "string"
+          type:
+            - "string"
+            - "null"
           enum:
             - "buy"
             - "sell"
+            - null
+          description: "buy when the trader received the pool’s base token (baseToken), sell when they sent it."
         trader:
-          type: "string"
-        poolAddress:
-          type: "string"
-          description: "Present for token and wallet trades."
-        dex:
-          $ref: "#/components/schemas/Dex"
-          description: "Present for token and wallet trades."
+          type:
+            - "string"
+            - "null"
+          description: "The transaction sender's address."
         tokenIn:
+          description: "The token the trader sent into the pool."
           $ref: "#/components/schemas/TradeLeg"
         tokenOut:
+          description: "The token the trader received from the pool."
           $ref: "#/components/schemas/TradeLeg"
         volumeUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Value of the trade in USD."
         isAnomalous:
-          type: "boolean"
-      x-shape-pending: true
+          type:
+            - "boolean"
+            - "null"
+          description: "Whether the trade is flagged as anomalous. Flagged trades are only returned with includeAnomalous=true."
+        pool:
+          description: "The pool the trade was made in. On pool trades, the requested pool."
+          oneOf:
+            - $ref: "#/components/schemas/PoolRef"
+            - type: "null"
+        dex:
+          description: "The DEX the trade was made on; null when it isn't known yet."
+          oneOf:
+            - $ref: "#/components/schemas/Dex"
+            - type: "null"
     OHLCV:
       type: "object"
       required:
-        - "network"
         - "timestamp"
         - "open"
         - "high"
@@ -2258,220 +2411,221 @@ components:
         - "close"
         - "volumeUsd"
       properties:
-        network:
-          $ref: "#/components/schemas/Network"
         timestamp:
-          type: "string"
-          format: "date-time"
-          description: "Start of the interval in ISO 8601 UTC."
+          type: "integer"
+          description: "Start of the interval, in Unix seconds."
         open:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Price at the start of the interval, in USD."
         high:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Highest price in the interval, in USD."
         low:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Lowest price in the interval, in USD."
         close:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Price at the end of the interval, in USD."
         volumeUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
-      x-shape-pending: true
+          description: "Trading volume in the interval, in USD."
     OHLCVData:
       type: "object"
       required:
+        - "ohlcv"
         - "baseToken"
         - "quoteToken"
-        - "ohlcv"
       properties:
-        baseToken:
-          $ref: "#/components/schemas/TokenRef"
-        quoteToken:
-          $ref: "#/components/schemas/TokenRef"
         ohlcv:
           type: "array"
+          description: "Candles, oldest first."
           items:
             $ref: "#/components/schemas/OHLCV"
-      x-shape-pending: true
+        baseToken:
+          description: "The token the prices are for."
+          oneOf:
+            - $ref: "#/components/schemas/TokenRef"
+            - type: "null"
+        quoteToken:
+          description: "The other token in the pool the candles come from."
+          oneOf:
+            - $ref: "#/components/schemas/TokenRef"
+            - type: "null"
     Holder:
       type: "object"
       required:
-        - "network"
         - "rank"
         - "address"
-        - "amount"
+        - "label"
+        - "quantity"
+        - "percentOfSupply"
+        - "valueUsd"
       properties:
-        network:
-          $ref: "#/components/schemas/Network"
         rank:
           type: "integer"
           minimum: 1
+          description: "1 for the largest holder."
         address:
           type: "string"
+          description: "Holder address."
         label:
           type:
             - "string"
             - "null"
-        amount:
+          description: "Known name for the address, such as an exchange or bridge."
+        quantity:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Balance, in whole tokens."
         percentOfSupply:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Share of the total supply, in percent."
         valueUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
-      x-shape-pending: true
+          description: "Value of the balance in USD."
     Holders:
       type: "object"
       required:
-        - "updatedAt"
+        - "lastUpdated"
         - "holders"
       properties:
-        updatedAt:
+        lastUpdated:
           type:
             - "string"
             - "null"
           format: "date-time"
+          description: "When the holder list was last updated."
         holders:
           type: "array"
+          description: "Largest first."
           items:
             $ref: "#/components/schemas/Holder"
-      x-shape-pending: true
     HolderHistoryPoint:
       type: "object"
       required:
-        - "network"
         - "timestamp"
         - "holderCount"
       properties:
-        network:
-          $ref: "#/components/schemas/Network"
         timestamp:
           type: "string"
           format: "date-time"
+          description: "When the count was taken."
         holderCount:
           type: "integer"
           minimum: 0
-      x-shape-pending: true
+          description: "Number of holders."
     Trader:
       type: "object"
       required:
-        - "network"
         - "rank"
         - "address"
       properties:
-        network:
-          $ref: "#/components/schemas/Network"
         rank:
           type: "integer"
           minimum: 1
+          description: "1 for the most profitable trader."
         address:
           type: "string"
-        realizedPnlUsd:
-          type:
-            - "string"
-            - "null"
-          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
-        unrealizedPnlUsd:
-          type:
-            - "string"
-            - "null"
-          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
-        avgBuyPriceUsd:
-          type:
-            - "string"
-            - "null"
-          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
-        avgSellPriceUsd:
-          type:
-            - "string"
-            - "null"
-          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
-        boughtAmount:
-          type:
-            - "string"
-            - "null"
-          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
-        soldAmount:
-          type:
-            - "string"
-            - "null"
-          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
-        boughtUsd:
-          type:
-            - "string"
-            - "null"
-          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
-        soldUsd:
-          type:
-            - "string"
-            - "null"
-          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
-        buyCount:
-          type: "integer"
-          minimum: 0
-        sellCount:
-          type: "integer"
-          minimum: 0
+          description: "Trader address."
         tokenBalance:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
-      x-shape-pending: true
+          description: "Current balance of the token, in whole tokens."
+        realizedPnlUsd:
+          type:
+            - "string"
+            - "null"
+          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+          description: "Profit or loss on tokens sold, in USD."
+        unrealizedPnlUsd:
+          type:
+            - "string"
+            - "null"
+          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+          description: "Profit or loss on tokens still held, at the current price, in USD."
+        avgBuyPriceUsd:
+          type:
+            - "string"
+            - "null"
+          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+          description: "Average price paid per token, in USD."
+        avgSellPriceUsd:
+          type:
+            - "string"
+            - "null"
+          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+          description: "Average price received per token, in USD."
+        buyCount:
+          type:
+            - "integer"
+            - "null"
+          minimum: 0
+          description: "Number of buys."
+        sellCount:
+          type:
+            - "integer"
+            - "null"
+          minimum: 0
+          description: "Number of sells."
+        boughtQuantity:
+          type:
+            - "string"
+            - "null"
+          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+          description: "Total bought, in whole tokens."
+        soldQuantity:
+          type:
+            - "string"
+            - "null"
+          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+          description: "Total sold, in whole tokens."
+        boughtUsd:
+          type:
+            - "string"
+            - "null"
+          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+          description: "Total spent on buys, in USD."
+        soldUsd:
+          type:
+            - "string"
+            - "null"
+          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+          description: "Total received from sells, in USD."
     TopTraders:
       type: "object"
       required:
-        - "network"
-        - "tokenAddress"
         - "traders"
       properties:
-        network:
-          $ref: "#/components/schemas/Network"
-        tokenAddress:
-          type: "string"
         traders:
           type: "array"
+          description: "Highest realized PnL first."
           items:
             $ref: "#/components/schemas/Trader"
-      x-shape-pending: true
     NetworkPnl:
       type: "object"
       required:
@@ -2486,88 +2640,96 @@ components:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Realized PnL on this network, in USD."
         unrealizedPnlUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
-      x-shape-pending: true
+          description: "Unrealized PnL on this network, in USD."
     TokenPnl:
       type: "object"
       required:
-        - "network"
-        - "tokenAddress"
+        - "address"
         - "realizedPnlUsd"
         - "unrealizedPnlUsd"
       properties:
-        network:
-          $ref: "#/components/schemas/Network"
-        tokenAddress:
+        address:
           type: "string"
+          description: "Token address, such as eth-mainnet:0xdac17f958d2ee523a2206206994597c13d831ec7."
         name:
-          type: "string"
+          type:
+            - "string"
+            - "null"
         symbol:
-          type: "string"
+          type:
+            - "string"
+            - "null"
         decimals:
-          type: "integer"
+          type:
+            - "integer"
+            - "null"
           minimum: 0
         realizedPnlUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Profit or loss on tokens sold, in USD."
         unrealizedPnlUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Profit or loss on tokens still held, at the current price, in USD."
         avgBuyPriceUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Average price paid per token, in USD."
         avgSellPriceUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
-        boughtAmount:
+          description: "Average price received per token, in USD."
+        buyCount:
+          type:
+            - "integer"
+            - "null"
+          minimum: 0
+          description: "Number of buys."
+        sellCount:
+          type:
+            - "integer"
+            - "null"
+          minimum: 0
+          description: "Number of sells."
+        boughtQuantity:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
-        soldAmount:
+          description: "Total bought, in whole tokens."
+        soldQuantity:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Total sold, in whole tokens."
         boughtUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Total spent on buys, in USD."
         soldUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
-        buyCount:
-          type: "integer"
-          minimum: 0
-        sellCount:
-          type: "integer"
-          minimum: 0
-      x-shape-pending: true
+          description: "Total received from sells, in USD."
     WalletPnl:
       type: "object"
       required:
@@ -2577,35 +2739,161 @@ components:
         - "byNetwork"
         - "tokens"
         - "methodology"
+        - "pageKey"
       properties:
         address:
           type: "string"
+          description: "Wallet address."
         realizedPnlUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Profit or loss on tokens sold, across the requested networks, in USD."
         unrealizedPnlUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Profit or loss on tokens still held, at current prices, across the requested networks, in USD."
         byNetwork:
           type: "array"
+          description: "Totals per network."
           items:
             $ref: "#/components/schemas/NetworkPnl"
         tokens:
           type: "array"
+          description: "One page of per-token results."
           items:
             $ref: "#/components/schemas/TokenPnl"
         methodology:
           type: "string"
           enum:
             - "average_cost"
-          description: "Accounting method used for lifetime PnL."
-      x-shape-pending: true
+          description: "Always average_cost: the cost of tokens sold is the average price paid for them."
+        pageKey:
+          type:
+            - "string"
+            - "null"
+          description: "Key for the next page of token rows; null on the last page."
+    DefiPosition:
+      type: "object"
+      properties:
+        network:
+          $ref: "#/components/schemas/Network"
+        dapp:
+          type:
+            - "object"
+            - "null"
+          description: "The protocol holding the position."
+          properties:
+            id:
+              type: "string"
+              description: "Dapp id, as List dapps returns it. Ids can change."
+            name:
+              type:
+                - "string"
+                - "null"
+        positionType:
+          type:
+            - "string"
+            - "null"
+          description: "`loan` is debt; every other type is an asset."
+          enum:
+            - "deposit"
+            - "loan"
+            - "locked"
+            - "staked"
+            - "reward"
+            - "wallet"
+            - "investment"
+            - null
+        name:
+          type:
+            - "string"
+            - "null"
+          description: "The position's label in the protocol, such as `Aave V3 Lending`."
+        poolAddress:
+          type:
+            - "string"
+            - "null"
+          description: "Address of the pool or market, such as eth-mainnet:0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2; null when there's none."
+        token:
+          type: "object"
+          properties:
+            address:
+              type:
+                - "string"
+                - "null"
+              description: "Token address, such as eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48; null for the network's native coin."
+            symbol:
+              type:
+                - "string"
+                - "null"
+            name:
+              type:
+                - "string"
+                - "null"
+            decimals:
+              type:
+                - "integer"
+                - "null"
+        quantity:
+          type:
+            - "string"
+            - "null"
+          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+          description: "Amount the position holds, in whole tokens."
+        tokenPriceUsd:
+          type:
+            - "string"
+            - "null"
+          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+          description: "Price of one token in USD."
+        valueUsd:
+          type:
+            - "string"
+            - "null"
+          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+          description: "Value of the position in USD. Positive for a loan, where it's the amount owed."
+        valueChange1dUsd:
+          type:
+            - "string"
+            - "null"
+          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+          description: "Change in the position's value over the last day, in USD."
+        valueChange1dPercent:
+          type:
+            - "string"
+            - "null"
+          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+          description: "Change in the position's value over the last day, in percent."
+        lastUpdated:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When the position's record was last updated; not when this response was made, and not necessarily the wallet's last action."
+    Dapp:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          description: "Dapp id; DeFi positions name dapps by it."
+        name:
+          type:
+            - "string"
+            - "null"
+          description: "Display name."
+        description:
+          type:
+            - "string"
+            - "null"
+        url:
+          type:
+            - "string"
+            - "null"
+          description: "The dapp's website."
     PoolResponse:
       type: "object"
       required:
@@ -2613,33 +2901,40 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/PoolSummary"
-      x-shape-pending: true
     PoolsResponse:
       type: "object"
       required:
         - "data"
-        - "pageKey"
       properties:
         data:
-          type: "array"
-          items:
-            $ref: "#/components/schemas/PoolSummary"
-        pageKey:
-          type:
-            - "string"
-            - "null"
-          description: "Opaque page key. Pass back unchanged with the same filters. Null means there are no more pages."
-      x-shape-pending: true
+          type: "object"
+          required:
+            - "pools"
+            - "pageKey"
+          properties:
+            pools:
+              type: "array"
+              items:
+                $ref: "#/components/schemas/PoolSummary"
+            pageKey:
+              type:
+                - "string"
+                - "null"
+              description: "Key for the next page; null on the last page."
     PoolListResponse:
       type: "object"
       required:
         - "data"
       properties:
         data:
-          type: "array"
-          items:
-            $ref: "#/components/schemas/PoolSummary"
-      x-shape-pending: true
+          type: "object"
+          required:
+            - "pools"
+          properties:
+            pools:
+              type: "array"
+              items:
+                $ref: "#/components/schemas/PoolSummary"
     TokenResponse:
       type: "object"
       required:
@@ -2647,17 +2942,20 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/Token"
-      x-shape-pending: true
     TokenListResponse:
       type: "object"
       required:
         - "data"
       properties:
         data:
-          type: "array"
-          items:
-            $ref: "#/components/schemas/Token"
-      x-shape-pending: true
+          type: "object"
+          required:
+            - "tokens"
+          properties:
+            tokens:
+              type: "array"
+              items:
+                $ref: "#/components/schemas/Token"
     TokenMetadataResponse:
       type: "object"
       required:
@@ -2665,7 +2963,6 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/TokenMetadata"
-      x-shape-pending: true
     OHLCVResponse:
       type: "object"
       required:
@@ -2673,23 +2970,26 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/OHLCVData"
-      x-shape-pending: true
     TradesResponse:
       type: "object"
       required:
         - "data"
-        - "pageKey"
       properties:
         data:
-          type: "array"
-          items:
-            $ref: "#/components/schemas/Trade"
-        pageKey:
-          type:
-            - "string"
-            - "null"
-          description: "Opaque page key. Pass back unchanged with the same filters. Null means there are no more pages."
-      x-shape-pending: true
+          type: "object"
+          required:
+            - "trades"
+            - "pageKey"
+          properties:
+            trades:
+              type: "array"
+              items:
+                $ref: "#/components/schemas/Trade"
+            pageKey:
+              type:
+                - "string"
+                - "null"
+              description: "Key for the next page; null on the last page."
     HoldersResponse:
       type: "object"
       required:
@@ -2697,7 +2997,6 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/Holders"
-      x-shape-pending: true
     HolderHistoryResponse:
       type: "object"
       required:
@@ -2707,21 +3006,90 @@ components:
           type: "array"
           items:
             $ref: "#/components/schemas/HolderHistoryPoint"
-      x-shape-pending: true
     WalletPnlResponse:
       type: "object"
       required:
         - "data"
-        - "pageKey"
       properties:
         data:
           $ref: "#/components/schemas/WalletPnl"
-        pageKey:
-          type:
-            - "string"
-            - "null"
-          description: "Opaque page key. Pass back unchanged with the same filters. Null means there are no more pages."
-      x-shape-pending: true
+    DefiPositionsResponse:
+      type: "object"
+      required:
+        - "data"
+      properties:
+        data:
+          type: "object"
+          properties:
+            address:
+              type: "string"
+            positions:
+              type: "array"
+              items:
+                $ref: "#/components/schemas/DefiPosition"
+    BalanceChartResponse:
+      type: "object"
+      required:
+        - "data"
+      properties:
+        data:
+          type: "object"
+          properties:
+            address:
+              type: "string"
+              description: "Wallet address."
+            period:
+              type: "string"
+              description: "The requested period."
+            beginAt:
+              type:
+                - "string"
+                - "null"
+              format: "date-time"
+              description: "Start of the chart."
+            endAt:
+              type:
+                - "string"
+                - "null"
+              format: "date-time"
+              description: "End of the chart."
+            points:
+              type: "array"
+              description: "Oldest first."
+              items:
+                type: "object"
+                properties:
+                  timestamp:
+                    type: "string"
+                    format: "date-time"
+                  valueUsd:
+                    type: "string"
+                    pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+                    description: "USD value of the wallet's tokens at this time."
+    DappsResponse:
+      type: "object"
+      required:
+        - "data"
+      properties:
+        data:
+          type: "object"
+          properties:
+            dapps:
+              type: "array"
+              items:
+                $ref: "#/components/schemas/Dapp"
+            pageKey:
+              type:
+                - "string"
+                - "null"
+              description: "Key for the next page; null on the last page."
+    DappResponse:
+      type: "object"
+      required:
+        - "data"
+      properties:
+        data:
+          $ref: "#/components/schemas/Dapp"
     ErrorResponse:
       type: "object"
       required:
@@ -2736,53 +3104,62 @@ components:
             code:
               type: "string"
               enum:
-                - "INVALID_ARGUMENT"
-                - "NOT_FOUND"
-                - "RATE_LIMITED"
-                - "UPSTREAM_UNAVAILABLE"
+                - "INVALID_PARAMETER"
                 - "UNSUPPORTED_NETWORK"
-                - "UNAUTHENTICATED"
+                - "NOT_FOUND"
+                - "INTERNAL_ERROR"
+                - "NOT_READY"
             message:
               type: "string"
-      x-shape-pending: true
-    PoolFilters:
+              description: "What went wrong, such as the invalid parameter's name."
+    RateLimitErrorResponse:
       type: "object"
       required:
-        - "networks"
+        - "error"
+        - "message"
+      properties:
+        error:
+          type: "string"
+          example: "Rate limit exceeded"
+        message:
+          type: "string"
+          description: "Explains the rate limit."
+    PoolFilters:
+      type: "object"
       properties:
         networks:
           type: "array"
           items:
-            $ref: "#/components/schemas/Network"
-          minItems: 1
+            $ref: "#/components/schemas/HolderNetwork"
+          description: "Networks to screen. Omit, or send an empty list, for every supported network. HyperEVM is not supported."
         dexes:
           type: "array"
           items:
             type: "string"
-            description: "DEX slug."
+            description: "DEX slug, as in a pool's dex.id."
+          description: "DEX slugs, as in a pool's dex.id. Only with exactly one network. An unknown slug returns INVALID_PARAMETER."
         minLiquidityUsd:
-          type:
-            - "string"
-            - "null"
-          pattern: "^-?[0-9]+(\\.[0-9]+)?$"
+          type: "number"
+          minimum: 0
           description: "Minimum pool liquidity in USD."
         sortBy:
           type: "string"
           enum:
             - "volumeUsdH24Desc"
-          description: "Sort by descending 24-hour USD volume."
+          description: "Sort by descending 24-hour USD volume. Omit for the default order."
         quoteTokenAddresses:
           type: "array"
           items:
             type: "string"
+            pattern: "^[0-9A-Za-z]+$"
           maxItems: 50
+          description: "Only pools quoted in one of these tokens."
         excludeHoneypots:
           type: "boolean"
-          description: "Exclude honeypots. Not supported on Solana."
+          description: "Exclude honeypots. Not supported on Solana: true with solana-mainnet in networks returns INVALID_PARAMETER, and true without networks leaves Solana out."
         pageKey:
           type: "string"
-          description: "Opaque page key. Pass back unchanged with the same filters."
-      x-shape-pending: true
+          description: "The pageKey from the previous response. Omit for the first page, and send the same filters with it."
     TopTradersResponse:
       type: "object"
       required:
@@ -2790,7 +3167,6 @@ components:
       properties:
         data:
           $ref: "#/components/schemas/TopTraders"
-      x-shape-pending: true
   responses:
     Error400:
       description: "Invalid request or unsupported network."
@@ -2799,22 +3175,30 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
           examples:
-            invalidArgument:
+            invalidParameter:
               value:
                 error:
-                  code: "INVALID_ARGUMENT"
-                  message: "Invalid request parameters."
+                  code: "INVALID_PARAMETER"
+                  message: "Invalid parameter: networks"
             unsupportedNetwork:
               value:
                 error:
                   code: "UNSUPPORTED_NETWORK"
-                  message: "Unsupported network."
+                  message: "Unsupported network: foo-mainnet"
     Error401:
       description: "Invalid API key."
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ErrorResponse"
+            type: "object"
+            properties:
+              error:
+                type: "object"
+                properties:
+                  code:
+                    type: "string"
+                  message:
+                    type: "string"
           example:
             error:
               code: "UNAUTHENTICATED"
@@ -2828,29 +3212,42 @@ components:
           example:
             error:
               code: "NOT_FOUND"
-              message: "Resource not found."
+              message: "Not found"
     Error429:
       description: "Rate limit exceeded. Honor Retry-After before retrying."
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ErrorResponse"
-          example:
-            error:
-              code: "RATE_LIMITED"
-              message: "Rate limit exceeded."
+            $ref: "#/components/schemas/RateLimitErrorResponse"
       headers:
         Retry-After:
-          description: "Delay in seconds or an HTTP date before retrying."
+          description: "Seconds to wait before retrying."
           schema:
-            type: "string"
-    Error503:
-      description: "Request temporarily unavailable."
+            type: "integer"
+    Error500:
+      description: "The request could not be processed."
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
           example:
             error:
-              code: "UPSTREAM_UNAVAILABLE"
-              message: "Request could not be completed. Retry later."
+              code: "INTERNAL_ERROR"
+              message: "Your request cannot be processed"
+    Error503NotReady:
+      description: "The data is temporarily unavailable: it's being prepared, or a service it depends on is briefly down. DeFi positions and balance chart only."
+      headers:
+        Retry-After:
+          description: "Seconds, from 1 to 60."
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 60
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: "NOT_READY"
+              message: "Data is being prepared; retry after the Retry-After seconds"
