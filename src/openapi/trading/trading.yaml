@@ -168,7 +168,7 @@ paths:
       operationId: "get-token-ohlcv"
       tags:
         - "Tokens"
-      description: "Candles of a token's USD price, oldest first. Intervals without trades are left out; keep them as gaps in a chart rather than filling them with zeros."
+      description: "Candles of a token's price in USD, from its top pool: the first of topPools in Get token market data. Oldest first. Intervals without trades are left out; keep them as gaps in a chart rather than filling them with zeros."
       parameters:
         - $ref: "#/components/parameters/network"
         - $ref: "#/components/parameters/tokenAddress"
@@ -2179,7 +2179,7 @@ components:
           type: "array"
           items:
             $ref: "#/components/schemas/PoolRef"
-          description: "The token's top pools; empty when it has none. Get pool returns their details."
+          description: "The token's top pools, the top one first; empty when it has none. Get pool returns their details."
     HolderDistribution:
       type: "object"
       description: "Percent of the supply held, by holder rank."
@@ -2419,31 +2419,31 @@ components:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Price at the start of the interval, in USD."
+          description: "baseToken's price in USD at the start of the interval."
         high:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Highest price in the interval, in USD."
+          description: "baseToken's highest price in USD during the interval."
         low:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Lowest price in the interval, in USD."
+          description: "baseToken's lowest price in USD during the interval."
         close:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Price at the end of the interval, in USD."
+          description: "baseToken's price in USD at the end of the interval."
         volumeUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Trading volume in the interval, in USD."
+          description: "Trading volume in the pool during the interval, in USD."
     OHLCVData:
       type: "object"
       required:
@@ -2462,7 +2462,7 @@ components:
             - $ref: "#/components/schemas/TokenRef"
             - type: "null"
         quoteToken:
-          description: "The other token in the pool the candles come from."
+          description: "The pool's other token. Prices are in USD, not in this token."
           oneOf:
             - $ref: "#/components/schemas/TokenRef"
             - type: "null"
