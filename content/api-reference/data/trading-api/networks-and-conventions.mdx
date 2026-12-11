@@ -48,9 +48,9 @@ Activity windows, such as `priceChangePercent`, `volumeUsd`, and `txns` on pools
 
 ## Chart OHLCV
 
-Pool OHLCV prices the pool’s base token in USD. Token OHLCV describes the selected token. Rows are objects sorted in ascending timestamp order. Empty intervals are omitted; preserve chart gaps instead of filling them with zero prices.
+Pool OHLCV prices the pool’s base token in USD. Token OHLCV prices the token in USD, from one of its pools, which `baseToken` and `quoteToken` name. Rows are sorted oldest first. Intervals without trades are left out; keep them as gaps in a chart instead of filling them with zero prices.
 
-Use `interval` with `1s`, `15s`, `30s`, `1m`, `5m`, `15m`, `1h`, `4h`, `12h`, or `1d`. `to` requests entries before a time, and `limit` accepts up to 1000 entries. Holder-history requests use `days=7`, `days=30`, or `days=max`.
+Use `interval` with `1s`, `15s`, `30s`, `1m`, `5m`, `15m`, `1h`, `4h`, `12h`, or `1d`. `to` requests entries before a time, and `limit` accepts up to 1000 entries.
 
 ## Continue through pages
 
@@ -70,7 +70,7 @@ Omit `pageKey` on the first request. The response has `pageKey` inside `data`; p
 
 ## Request trade ranges
 
-For token, pool, and wallet trades, provide `from` and `to` together or omit both. The maximum window is exactly 30 days. A longer window, or only one boundary, returns `INVALID_PARAMETER`. Keep the same boundaries while paging. Without `from` and `to`, wallet trades cover the last 7 days.
+For token, pool, and wallet trades, provide `from` and `to` together or omit both. The maximum window is exactly 30 days. A longer window, or only one boundary, returns `INVALID_PARAMETER`. Keep the same boundaries while paging. Without `from` and `to`, token and pool trades cover the last 24 hours, and wallet trades the last 7 days.
 
 ## Interpret wallet PnL
 

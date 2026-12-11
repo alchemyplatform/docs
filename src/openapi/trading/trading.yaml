@@ -26,7 +26,7 @@ paths:
       operationId: "get-token-market-data-batch"
       tags:
         - "Tokens"
-      description: "Get market data for up to 50 tokens on one network in one request. Results are returned in request order; a repeated address is returned once, and tokens without data are left out. Each token includes its topPools."
+      description: "Market data for up to 50 tokens on one network. Tokens come back in request order; a repeated address is returned once, and tokens without data are left out."
       parameters:
         - $ref: "#/components/parameters/queryNetwork"
         - $ref: "#/components/parameters/addresses"
@@ -70,7 +70,7 @@ paths:
       operationId: "get-token-market-data"
       tags:
         - "Tokens"
-      description: "Read token market data, including references to the token's top pools."
+      description: "A token's price, market cap, FDV, liquidity, 24-hour volume, supply, and top pools."
       parameters:
         - $ref: "#/components/parameters/network"
         - $ref: "#/components/parameters/tokenAddress"
@@ -115,7 +115,7 @@ paths:
       operationId: "get-token-metadata"
       tags:
         - "Tokens"
-      description: "Read token identity, description, social links, holder information, and security fields."
+      description: "A token's name, symbol, description, links, holder distribution, and security flags."
       parameters:
         - $ref: "#/components/parameters/network"
         - $ref: "#/components/parameters/tokenAddress"
@@ -168,7 +168,7 @@ paths:
       operationId: "get-token-ohlcv"
       tags:
         - "Tokens"
-      description: "Read token OHLCV entries sorted ascending by timestamp, in Unix seconds. Empty intervals are omitted; preserve chart gaps."
+      description: "Candles of a token's USD price, oldest first. Intervals without trades are left out; keep them as gaps in a chart rather than filling them with zeros."
       parameters:
         - $ref: "#/components/parameters/network"
         - $ref: "#/components/parameters/tokenAddress"
@@ -223,7 +223,7 @@ paths:
       operationId: "get-token-trades"
       tags:
         - "Tokens"
-      description: "Read individual trades. Provide from and to together, or omit both. The maximum range is exactly 30 days. Pass pageKey back unchanged with the same filters."
+      description: "A token's trades across all its pools, newest first. Without from and to, the last 24 hours."
       parameters:
         - $ref: "#/components/parameters/network"
         - $ref: "#/components/parameters/tokenAddress"
@@ -279,7 +279,7 @@ paths:
       operationId: "get-pools-for-a-token"
       tags:
         - "Tokens"
-      description: "Find pools for a token. Pages contain up to 20 pools. Pass pageKey back unchanged with the same filters."
+      description: "Pools that trade a token, 20 per page."
       parameters:
         - $ref: "#/components/parameters/network"
         - $ref: "#/components/parameters/tokenAddress"
@@ -380,7 +380,7 @@ paths:
       operationId: "get-top-holders"
       tags:
         - "Tokens"
-      description: "Coverage varies by token. No pagination. Empty results return 200 with an empty holders list. Not yet supported on HyperEVM."
+      description: "A token's largest holders, largest first. Coverage varies by token; a token without holder data returns an empty list. Not available on HyperEVM."
       parameters:
         - $ref: "#/components/parameters/holderNetwork"
         - $ref: "#/components/parameters/tokenAddress"
@@ -418,7 +418,7 @@ paths:
       operationId: "get-holder-history"
       tags:
         - "Tokens"
-      description: "Read holder counts over time. Empty results return 200 with an empty list. Not yet supported on HyperEVM."
+      description: "A token's holder count over time, oldest first. A token without holder data returns an empty list. Not available on HyperEVM."
       parameters:
         - $ref: "#/components/parameters/holderNetwork"
         - $ref: "#/components/parameters/tokenAddress"
@@ -452,7 +452,7 @@ paths:
       operationId: "get-top-traders"
       tags:
         - "Tokens"
-      description: "Beta. Coverage varies by token."
+      description: "Beta. A token's most profitable traders, by realized PnL. Not available for wrapped native tokens, stablecoins, or tokens created before September 2023; those return 404."
       parameters:
         - $ref: "#/components/parameters/network"
         - $ref: "#/components/parameters/tokenAddress"
@@ -497,7 +497,7 @@ paths:
         "401":
           $ref: "#/components/responses/Error401"
         "404":
-          description: "Not found, including when there is no trader data for this token."
+          description: "No trader data for this token."
           content:
             application/json:
               schema:
@@ -516,7 +516,7 @@ paths:
       operationId: "get-pool"
       tags:
         - "Pools"
-      description: "Read a pool and its market activity. priceUsd refers to baseToken."
+      description: "A pool's prices, liquidity, and trading activity. Prices are for the pool's base token."
       parameters:
         - $ref: "#/components/parameters/network"
         - $ref: "#/components/parameters/poolId"
@@ -615,7 +615,7 @@ paths:
       operationId: "get-pools-batch"
       tags:
         - "Pools"
-      description: "Read up to 50 pools on one network per request. Results are returned in request order; a repeated pool id is returned once, and pools without data are left out. feePercent is included when available."
+      description: "Up to 50 pools on one network. Pools come back in request order; a repeated pool id is returned once, and pools without data are left out."
       parameters:
         - $ref: "#/components/parameters/queryNetwork"
         - $ref: "#/components/parameters/poolIds"
@@ -791,7 +791,7 @@ paths:
       operationId: "get-pool-ohlcv"
       tags:
         - "Pools"
-      description: "Read OHLCV prices for the pool’s base token in USD. Entries are sorted ascending by timestamp, in Unix seconds. Empty intervals are omitted."
+      description: "Candles of the pool's base token price in USD, oldest first. Intervals without trades are left out; keep them as gaps in a chart rather than filling them with zeros."
       parameters:
         - $ref: "#/components/parameters/network"
         - $ref: "#/components/parameters/poolId"
@@ -846,7 +846,7 @@ paths:
       operationId: "get-pool-trades"
       tags:
         - "Pools"
-      description: "Read individual trades. Provide from and to together, or omit both. The maximum range is exactly 30 days. Pass pageKey back unchanged with the same filters."
+      description: "A pool's trades, newest first. Without from and to, the last 24 hours."
       parameters:
         - $ref: "#/components/parameters/network"
         - $ref: "#/components/parameters/poolId"
@@ -902,7 +902,7 @@ paths:
       operationId: "get-new-pools"
       tags:
         - "Discovery"
-      description: "Find recently created pools. Pages contain up to 20 pools. Pass pageKey back unchanged with the same filters. Without network, pools on networks the API doesn't support are left out, so a page can have fewer than 20 pools and still have a pageKey."
+      description: "Recently created pools, newest first, 20 per page. Without network, pools on networks the API doesn't support are left out, so a page can have fewer than 20 pools and still have a pageKey."
       parameters:
         - $ref: "#/components/parameters/optionalNetwork"
         - $ref: "#/components/parameters/pageKey"
@@ -1000,7 +1000,7 @@ paths:
       operationId: "get-trending-pools"
       tags:
         - "Discovery"
-      description: "Find trending pools. Pages contain up to 20 pools. Pass pageKey back unchanged with the same filters. Without network, pools on networks the API doesn't support are left out, so a page can have fewer than 20 pools and still have a pageKey."
+      description: "Trending pools, 20 per page. Without network, pools on networks the API doesn't support are left out, so a page can have fewer than 20 pools and still have a pageKey."
       parameters:
         - $ref: "#/components/parameters/optionalNetwork"
         - $ref: "#/components/parameters/window"
@@ -1099,7 +1099,7 @@ paths:
       operationId: "screen-pools"
       tags:
         - "Discovery"
-      description: "Filter pools. Pages contain up to 20 pools. Pass pageKey back unchanged in the request body with the same filters. dexes is valid only when exactly one network is given. Not supported on HyperEVM."
+      description: "Pools that match filters, 20 per page. Send pageKey in the body with the same filters. Not available on HyperEVM."
       responses:
         "200":
           description: "Successful response."
@@ -1205,7 +1205,7 @@ paths:
       operationId: "search-pools"
       tags:
         - "Discovery"
-      description: "Search pools by query, optionally restricted to one network. Pass pageKey back unchanged with the same filters."
+      description: "Pools matching a token name, symbol, or address, or a pool address, 20 per page."
       parameters:
         - $ref: "#/components/parameters/query"
         - $ref: "#/components/parameters/optionalNetwork"
@@ -1304,7 +1304,7 @@ paths:
       operationId: "get-wallet-trades"
       tags:
         - "Wallets"
-      description: "Read individual trades. Provide from and to together, or omit both to get the last 7 days. The maximum range is exactly 30 days. Pass pageKey back unchanged with the same filters. EVM and Solana networks are supported."
+      description: "A wallet's trades on one network, newest first. Without from and to, the last 7 days."
       parameters:
         - $ref: "#/components/parameters/network"
         - $ref: "#/components/parameters/address"
@@ -1360,7 +1360,7 @@ paths:
       operationId: "get-wallet-pnl"
       tags:
         - "Wallets"
-      description: "Read lifetime PnL with methodology: average_cost. All requested networks must be EVM, or solana-mainnet alone. Pagination applies to token rows. Pass pageKey back unchanged with the same filters."
+      description: "A wallet's lifetime realized and unrealized PnL: in total, per network, and per token. Token rows are paged."
       parameters:
         - $ref: "#/components/parameters/address"
         - $ref: "#/components/parameters/walletNetworks"
@@ -1416,7 +1416,7 @@ paths:
       operationId: "get-wallet-defi-positions"
       tags:
         - "Wallets"
-      description: "A wallet's positions inside DeFi protocols on the requested networks: lending deposits and loans, liquidity pools, staking, locked tokens, and claimable rewards. Tokens held directly in the wallet are not included. Spam is left out. Positions are ordered by value, highest first. Not paged."
+      description: "A wallet's positions inside DeFi protocols: lending deposits and loans, liquidity, staking, locked tokens, and claimable rewards, highest value first. Tokens held directly in the wallet aren't included, and spam is left out."
       parameters:
         - $ref: "#/components/parameters/address"
         - $ref: "#/components/parameters/defiNetworks"
@@ -1465,7 +1465,7 @@ paths:
       operationId: "get-wallet-balance-chart"
       tags:
         - "Wallets"
-      description: "The USD value of the tokens held directly in a wallet over a period, oldest point first. DeFi positions are not included. Use EVM networks, or solana-mainnet alone."
+      description: "The USD value of the tokens held directly in a wallet over a period, oldest first. DeFi positions aren't included."
       parameters:
         - $ref: "#/components/parameters/address"
         - $ref: "#/components/parameters/period"
@@ -1504,7 +1504,7 @@ paths:
       operationId: "list-dapps"
       tags:
         - "Dapps"
-      description: "Every dapp a DeFi position can name, 100 per page. A dapp's `id` is the `dapp.id` in DeFi positions. Pass pageKey back unchanged."
+      description: "Every dapp a DeFi position can name, 100 per page."
       parameters:
         - $ref: "#/components/parameters/pageKey"
       responses:
@@ -1540,7 +1540,7 @@ paths:
       operationId: "get-dapp"
       tags:
         - "Dapps"
-      description: "One dapp, by the `dapp.id` DeFi positions and List dapps return."
+      description: "One dapp."
       parameters:
         - $ref: "#/components/parameters/dappId"
       responses:
@@ -1577,28 +1577,28 @@ components:
       name: "network"
       in: "path"
       required: true
-      description: "Alchemy network slug."
+      description: "Network, such as eth-mainnet."
       schema:
         $ref: "#/components/schemas/Network"
     holderNetwork:
       name: "network"
       in: "path"
       required: true
-      description: "Alchemy network slug. Not yet supported on HyperEVM."
+      description: "Network, such as eth-mainnet. Not available on HyperEVM."
       schema:
         $ref: "#/components/schemas/HolderNetwork"
     queryNetwork:
       name: "network"
       in: "query"
       required: true
-      description: "Alchemy network slug. Every address or id in the request is on this network."
+      description: "The network every address or id in the request is on."
       schema:
         $ref: "#/components/schemas/Network"
     tokenAddress:
       name: "tokenAddress"
       in: "path"
       required: true
-      description: "Token contract address, without a network prefix."
+      description: "Token contract address (mint address on Solana)."
       schema:
         type: "string"
       example: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
@@ -1606,7 +1606,7 @@ components:
       name: "addresses"
       in: "query"
       required: true
-      description: "Comma-separated token addresses, 1 to 50, without network prefixes: EVM addresses (0x and 40 hex digits), or Solana addresses on solana-mainnet."
+      description: "Comma-separated token addresses, up to 50."
       schema:
         type: "string"
       example: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48,0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
@@ -1614,7 +1614,7 @@ components:
       name: "poolId"
       in: "path"
       required: true
-      description: "Pool address, or a 32-byte pool-key hash for pools in a singleton pool manager (such as Uniswap V4), without a network prefix."
+      description: "Pool address, or for pools inside a pool manager such as Uniswap V4, the 32-byte pool-key hash."
       schema:
         type: "string"
       example: "0xe0554a476a092703abdb3ef35c80e0d76d32939f"
@@ -1622,7 +1622,7 @@ components:
       name: "poolIds"
       in: "query"
       required: true
-      description: "Comma-separated pool ids, 1 to 50, as the poolId path parameter takes them. Letters and digits only."
+      description: "Comma-separated pool ids, up to 50, each as poolId takes it."
       schema:
         type: "string"
       example: "0xe0554a476a092703abdb3ef35c80e0d76d32939f,0xbebc44782c7db0a1a60cb6fe97d0b483032ff1c7"
@@ -1638,14 +1638,14 @@ components:
       name: "pageKey"
       in: "query"
       required: false
-      description: "Opaque page key from the previous response's data.pageKey. Pass back unchanged with the same filters; omit on the first request. Keys expire after 1 hour. An expired key, or one sent with different filters, returns INVALID_PARAMETER."
+      description: "The pageKey from the previous response. Omit for the first page, and send the same filters with it. A key expires after 1 hour; an expired key, or one sent with different filters, returns INVALID_PARAMETER."
       schema:
         type: "string"
     tradePageSize:
       name: "pageSize"
       in: "query"
       required: false
-      description: "Number of trades per page."
+      description: "Trades per page."
       schema:
         type: "integer"
         minimum: 1
@@ -1655,7 +1655,7 @@ components:
       name: "pageSize"
       in: "query"
       required: false
-      description: "Maximum rows per page."
+      description: "Token rows per page."
       schema:
         type: "integer"
         minimum: 1
@@ -1665,7 +1665,7 @@ components:
       name: "from"
       in: "query"
       required: false
-      description: "Range start: Unix seconds, or ISO 8601 (a date-time with an offset, a date-time without one, read as UTC, or a date, read as its start in UTC). Provide from and to together, or omit both. Maximum range: exactly 30 days."
+      description: "Start of the range: Unix seconds or ISO 8601. A time without an offset, or a date, is read as UTC. Send with to; the range can be at most 30 days."
       schema:
         oneOf:
           - type: "string"
@@ -1675,7 +1675,7 @@ components:
       name: "to"
       in: "query"
       required: false
-      description: "Range end: Unix seconds, or ISO 8601 (a date-time with an offset, a date-time without one, read as UTC, or a date, read as its start in UTC). Provide from and to together, or omit both. Maximum range: exactly 30 days."
+      description: "End of the range: Unix seconds or ISO 8601. A time without an offset, or a date, is read as UTC. Send with from; the range can be at most 30 days."
       schema:
         oneOf:
           - type: "string"
@@ -1685,7 +1685,7 @@ components:
       name: "to"
       in: "query"
       required: false
-      description: "Return entries before this time: Unix seconds, or ISO 8601 (a date-time with an offset, a date-time without one, read as UTC, or a date, read as its start in UTC)."
+      description: "Return candles before this time: Unix seconds or ISO 8601. A time without an offset, or a date, is read as UTC. Omit for the latest candles."
       schema:
         oneOf:
           - type: "string"
@@ -1695,7 +1695,7 @@ components:
       name: "interval"
       in: "query"
       required: true
-      description: "OHLCV interval."
+      description: "Length of each candle."
       schema:
         type: "string"
         enum:
@@ -1713,7 +1713,7 @@ components:
       name: "limit"
       in: "query"
       required: false
-      description: "Maximum number of OHLCV entries."
+      description: "Maximum number of candles."
       schema:
         type: "integer"
         minimum: 1
@@ -1722,7 +1722,7 @@ components:
       name: "limit"
       in: "query"
       required: false
-      description: "Maximum number of holders. Maximum 40 on solana-mainnet. No pagination."
+      description: "Number of holders to return. At most 40 on solana-mainnet."
       schema:
         type: "integer"
         minimum: 1
@@ -1731,7 +1731,7 @@ components:
       name: "days"
       in: "query"
       required: false
-      description: "Holder-history window."
+      description: "How far back the history goes."
       schema:
         type: "string"
         enum:
@@ -1742,14 +1742,14 @@ components:
       name: "network"
       in: "query"
       required: false
-      description: "Omit to return pools across supported networks."
+      description: "Only return pools on this network. Omit for every supported network."
       schema:
         $ref: "#/components/schemas/Network"
     window:
       name: "window"
       in: "query"
       required: false
-      description: "Trending window."
+      description: "Period trending is measured over."
       schema:
         type: "string"
         enum:
@@ -1761,7 +1761,7 @@ components:
       name: "networks"
       in: "query"
       required: true
-      description: "Comma-separated Alchemy network slugs. All networks must be EVM, or solana-mainnet alone; mixing them, or an empty entry, returns INVALID_PARAMETER."
+      description: "Comma-separated networks: EVM networks, or solana-mainnet alone. Mixing them returns INVALID_PARAMETER."
       schema:
         type: "string"
       example: "eth-mainnet,base-mainnet"
@@ -1769,7 +1769,7 @@ components:
       name: "networks"
       in: "query"
       required: true
-      description: "Comma-separated EVM network slugs. arc-mainnet and solana-mainnet aren't supported for DeFi positions and return UNSUPPORTED_NETWORK."
+      description: "Comma-separated EVM networks. arc-mainnet returns UNSUPPORTED_NETWORK."
       schema:
         type: "string"
       example: "eth-mainnet,base-mainnet"
@@ -1794,7 +1794,7 @@ components:
       name: "sortBy"
       in: "query"
       required: false
-      description: "Field used to sort token PnL rows."
+      description: "Sort token rows by this field, highest first."
       schema:
         type: "string"
         enum:
@@ -1806,14 +1806,14 @@ components:
       name: "query"
       in: "query"
       required: true
-      description: "Token name, symbol, address, or pool address."
+      description: "Token name, symbol, or address, or a pool address."
       schema:
         type: "string"
     dappId:
       name: "dappId"
       in: "path"
       required: true
-      description: "A dapp id from DeFi positions or List dapps, such as `aave-v3`."
+      description: "Dapp id, such as aave-v3."
       schema:
         type: "string"
         pattern: "^[A-Za-z0-9._-]{1,64}$"
@@ -1860,7 +1860,7 @@ components:
       properties:
         address:
           type: "string"
-          description: "{network}:{address}, for example eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48."
+          description: "Token address, such as eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48."
         name:
           type:
             - "string"
@@ -1892,7 +1892,7 @@ components:
       properties:
         id:
           type: "string"
-          description: "{network}:{poolId}."
+          description: "Pool id, such as eth-mainnet:0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640."
         poolIdType:
           $ref: "#/components/schemas/PoolIdType"
     Dex:
@@ -1905,12 +1905,12 @@ components:
           type:
             - "string"
             - "null"
-          description: "DEX slug. Null when unknown."
+          description: "DEX slug, such as uniswap-v3."
         name:
           type:
             - "string"
             - "null"
-          description: "DEX display name. Null when unknown."
+          description: "Display name, such as Uniswap V3."
     WindowedDecimal:
       type: "object"
       properties:
@@ -1919,37 +1919,31 @@ components:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
         last15m:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
         last30m:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
         last1h:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
         last6h:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
         last24h:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
     TxnCounts:
       type: "object"
       properties:
@@ -1958,21 +1952,25 @@ components:
             - "integer"
             - "null"
           minimum: 0
+          description: "Trades that bought the base token."
         sells:
           type:
             - "integer"
             - "null"
           minimum: 0
+          description: "Trades that sold the base token."
         buyers:
           type:
             - "integer"
             - "null"
           minimum: 0
+          description: "Distinct wallets that bought."
         sellers:
           type:
             - "integer"
             - "null"
           minimum: 0
+          description: "Distinct wallets that sold."
     Txns:
       type: "object"
       properties:
@@ -2011,14 +2009,14 @@ components:
       properties:
         id:
           type: "string"
-          description: "{network}:{poolId}, where poolId is the pool's address or pool-key hash, as the poolId path parameter takes it."
+          description: "Pool id, such as eth-mainnet:0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640. The part after the network is what poolId takes."
         poolIdType:
           $ref: "#/components/schemas/PoolIdType"
         name:
           type:
             - "string"
             - "null"
-          description: "Pool name, such as USDC/WETH 0.01%; null when unknown."
+          description: "Pool name, such as WETH / USDC 0.05%."
         dex:
           $ref: "#/components/schemas/Dex"
         baseToken:
@@ -2037,60 +2035,64 @@ components:
             - "null"
           items:
             $ref: "#/components/schemas/TokenRef"
-          description: "All quote tokens for a multi-token pool; null for other pools."
+          description: "Every quote token, for pools with more than two tokens; null for other pools."
         priceUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Price of the base token in USD."
+          description: "Base token price in USD."
         quotePriceUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Price of the quote token in USD."
+          description: "Quote token price in USD."
         priceInQuote:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Base token price in quote-token units."
+          description: "Base token price in quote tokens."
         liquidityUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Value of the tokens in the pool, in USD."
         fdvUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Base token's fully diluted valuation in USD."
         marketCapUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Base token's market cap in USD; null when its circulating supply isn't verified."
         feePercent:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Pool fee percentage. Returned only by Get pool and Get pools (batch)."
+          description: "Swap fee in percent, such as 0.05 for 0.05%. Only from Get pool and Get pools (batch)."
         createdAt:
           type:
             - "string"
             - "null"
           format: "date-time"
+          description: "When the pool was created."
         priceChangePercent:
           $ref: "#/components/schemas/WindowedDecimal"
+          description: "Base token price change over each window, in percent."
         volumeUsd:
           $ref: "#/components/schemas/WindowedDecimal"
+          description: "Trading volume over each window, in USD."
         txns:
           $ref: "#/components/schemas/Txns"
+          description: "Trade counts over each window."
     Token:
       type: "object"
       required:
@@ -2108,7 +2110,7 @@ components:
       properties:
         address:
           type: "string"
-          description: "{network}:{address}."
+          description: "Token address, such as eth-mainnet:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2."
         name:
           type:
             - "string"
@@ -2127,72 +2129,74 @@ components:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Price in USD."
         marketCapUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Market cap in USD; null when the circulating supply isn't verified."
         fdvUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Fully diluted valuation in USD: price times total supply."
         liquidityUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Total liquidity across the token’s pools in USD."
+          description: "Value of this token held in all its pools, in USD. The other tokens in those pools aren't counted."
         volumeUsd:
           type: "object"
+          description: "Trading volume in USD."
           properties:
             last24h:
               type:
                 - "string"
                 - "null"
               pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-              description: "Decimal string; null means unknown."
+              description: "Over the last 24 hours."
         totalSupply:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Total supply in human-readable token units."
+          description: "Total supply, in whole tokens."
         topPools:
           type: "array"
           items:
             $ref: "#/components/schemas/PoolRef"
-          description: "References to the token's top pools; empty when none are listed. Use the pool endpoints for their details."
+          description: "The token's top pools; empty when it has none. Get pool returns their details."
     HolderDistribution:
       type: "object"
+      description: "Percent of the supply held, by holder rank."
       properties:
         top10:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Top 10 holders."
         ranks11To30:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Holders ranked 11 to 30."
         ranks31To50:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Holders ranked 31 to 50."
         rest:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "All other holders."
     TokenMetadata:
       type: "object"
       required:
@@ -2200,7 +2204,7 @@ components:
       properties:
         address:
           type: "string"
-          description: "{network}:{address}."
+          description: "Token address, such as eth-mainnet:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2."
         name:
           type:
             - "string"
@@ -2218,17 +2222,19 @@ components:
           type:
             - "string"
             - "null"
+          description: "Project description."
         websites:
           type:
             - "array"
             - "null"
+          description: "Project websites."
           items:
             type: "string"
         twitter:
           type:
             - "string"
             - "null"
-          description: "Twitter handle."
+          description: "X (Twitter) handle."
         telegram:
           type:
             - "string"
@@ -2248,6 +2254,7 @@ components:
           type:
             - "array"
             - "null"
+          description: "Categories the token is listed under."
           items:
             type: "string"
         holders:
@@ -2258,6 +2265,7 @@ components:
                 - "integer"
                 - "null"
               minimum: 0
+              description: "Number of holders."
             distributionPercent:
               $ref: "#/components/schemas/HolderDistribution"
             lastUpdated:
@@ -2265,22 +2273,26 @@ components:
                 - "string"
                 - "null"
               format: "date-time"
-              description: "When the holder data was last refreshed."
+              description: "When the holder data was last updated."
         security:
           type: "object"
           properties:
             isHoneypot:
               type:
                 - "boolean"
+                - "string"
                 - "null"
+              description: "Whether the token is a honeypot: it can be bought but not sold. \"unknown\" when it can't be checked, such as on Solana."
             mintAuthority:
               type:
                 - "string"
                 - "null"
+              description: "Solana: \"yes\" when an authority can still mint the token, \"no\" when none can. null on other networks."
             freezeAuthority:
               type:
                 - "string"
                 - "null"
+              description: "Solana: \"yes\" when an authority can freeze holders' token accounts, \"no\" when none can. null on other networks."
     TradeLeg:
       type: "object"
       required:
@@ -2292,19 +2304,19 @@ components:
           type:
             - "string"
             - "null"
-          description: "{network}:{address} of the token."
+          description: "Token address, such as eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48."
         amount:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Amount, in whole tokens."
         priceUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Token price in USD at the time of the trade."
     Trade:
       type: "object"
       required:
@@ -2324,17 +2336,19 @@ components:
           type:
             - "string"
             - "null"
-          description: "Unique per swap. Format: {network}:{txHash}:{logIndex}."
+          description: "Unique per swap: {network}:{txHash}:{logIndex}."
         blockNumber:
           type:
             - "integer"
             - "null"
           minimum: 0
+          description: "Block the trade is in."
         timestamp:
           type:
             - "string"
             - "null"
           format: "date-time"
+          description: "Time of the block."
         side:
           type:
             - "string"
@@ -2360,11 +2374,12 @@ components:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Value of the trade in USD."
         isAnomalous:
           type:
             - "boolean"
             - "null"
+          description: "Whether the trade is flagged as unusual activity."
         pool:
           description: "The pool the trade was made in. On pool trades, the requested pool."
           oneOf:
@@ -2393,31 +2408,31 @@ components:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Price at the start of the interval, in USD."
         high:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Highest price in the interval, in USD."
         low:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Lowest price in the interval, in USD."
         close:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Price at the end of the interval, in USD."
         volumeUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Trading volume in the interval, in USD."
     OHLCVData:
       type: "object"
       required:
@@ -2427,13 +2442,16 @@ components:
       properties:
         ohlcv:
           type: "array"
+          description: "Candles, oldest first."
           items:
             $ref: "#/components/schemas/OHLCV"
         baseToken:
+          description: "The token the prices are for."
           oneOf:
             - $ref: "#/components/schemas/TokenRef"
             - type: "null"
         quoteToken:
+          description: "The other token in the pool the candles come from."
           oneOf:
             - $ref: "#/components/schemas/TokenRef"
             - type: "null"
@@ -2450,31 +2468,33 @@ components:
         rank:
           type: "integer"
           minimum: 1
+          description: "1 for the largest holder."
         address:
           type: "string"
-          description: "Holder address, without a network prefix."
+          description: "Holder address."
         label:
           type:
             - "string"
             - "null"
+          description: "Known name for the address, such as an exchange or bridge."
         amount:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Balance, in whole tokens."
         percentOfSupply:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Share of the total supply, in percent."
         valueUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Value of the balance in USD."
     Holders:
       type: "object"
       required:
@@ -2486,9 +2506,10 @@ components:
             - "string"
             - "null"
           format: "date-time"
-          description: "When this holder list was last refreshed."
+          description: "When the holder list was last updated."
         holders:
           type: "array"
+          description: "Largest first."
           items:
             $ref: "#/components/schemas/Holder"
     HolderHistoryPoint:
@@ -2500,9 +2521,11 @@ components:
         timestamp:
           type: "string"
           format: "date-time"
+          description: "When the count was taken."
         holderCount:
           type: "integer"
           minimum: 0
+          description: "Number of holders."
     Trader:
       type: "object"
       required:
@@ -2512,73 +2535,76 @@ components:
         rank:
           type: "integer"
           minimum: 1
+          description: "1 for the most profitable trader."
         address:
           type: "string"
-          description: "Trader address, without a network prefix."
+          description: "Trader address."
         tokenBalance:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Current balance of the token, in whole tokens."
         realizedPnlUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Profit or loss on tokens sold, in USD."
         unrealizedPnlUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Profit or loss on tokens still held, at the current price, in USD."
         avgBuyPriceUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Average price paid per token, in USD."
         avgSellPriceUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Average price received per token, in USD."
         buyCount:
           type:
             - "integer"
             - "null"
           minimum: 0
+          description: "Number of buys."
         sellCount:
           type:
             - "integer"
             - "null"
           minimum: 0
+          description: "Number of sells."
         boughtAmount:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Total bought, in whole tokens."
         soldAmount:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Total sold, in whole tokens."
         boughtUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Total spent on buys, in USD."
         soldUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Total received from sells, in USD."
     TopTraders:
       type: "object"
       required:
@@ -2586,6 +2612,7 @@ components:
       properties:
         traders:
           type: "array"
+          description: "Highest realized PnL first."
           items:
             $ref: "#/components/schemas/Trader"
     NetworkPnl:
@@ -2602,13 +2629,13 @@ components:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Realized PnL on this network, in USD."
         unrealizedPnlUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Unrealized PnL on this network, in USD."
     TokenPnl:
       type: "object"
       required:
@@ -2618,7 +2645,7 @@ components:
       properties:
         address:
           type: "string"
-          description: "{network}:{address} of the token."
+          description: "Token address, such as eth-mainnet:0xdac17f958d2ee523a2206206994597c13d831ec7."
         name:
           type:
             - "string"
@@ -2637,59 +2664,61 @@ components:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Profit or loss on tokens sold, in USD."
         unrealizedPnlUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Profit or loss on tokens still held, at the current price, in USD."
         avgBuyPriceUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Average price paid per token, in USD."
         avgSellPriceUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Average price received per token, in USD."
         buyCount:
           type:
             - "integer"
             - "null"
           minimum: 0
+          description: "Number of buys."
         sellCount:
           type:
             - "integer"
             - "null"
           minimum: 0
+          description: "Number of sells."
         boughtAmount:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Total bought, in whole tokens."
         soldAmount:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Total sold, in whole tokens."
         boughtUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Total spent on buys, in USD."
         soldUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Total received from sells, in USD."
     WalletPnl:
       type: "object"
       required:
@@ -2703,37 +2732,39 @@ components:
       properties:
         address:
           type: "string"
-          description: "Wallet address, without a network prefix."
+          description: "Wallet address."
         realizedPnlUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Profit or loss on tokens sold, across the requested networks, in USD."
         unrealizedPnlUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Decimal string; null means unknown."
+          description: "Profit or loss on tokens still held, at current prices, across the requested networks, in USD."
         byNetwork:
           type: "array"
+          description: "Totals per network."
           items:
             $ref: "#/components/schemas/NetworkPnl"
         tokens:
           type: "array"
+          description: "One page of per-token results."
           items:
             $ref: "#/components/schemas/TokenPnl"
         methodology:
           type: "string"
           enum:
             - "average_cost"
-          description: "Accounting method used for lifetime PnL."
+          description: "Always average_cost: the cost of tokens sold is the average price paid for them."
         pageKey:
           type:
             - "string"
             - "null"
-          description: "Opaque page key for the next page of token rows. Pass back unchanged with the same filters. Null means there are no more pages."
+          description: "Key for the next page of token rows; null on the last page."
     DefiPosition:
       type: "object"
       properties:
@@ -2747,7 +2778,7 @@ components:
           properties:
             id:
               type: "string"
-              description: "Dapp id, as List dapps returns it. Ids may change."
+              description: "Dapp id, as List dapps returns it. Ids can change."
             name:
               type:
                 - "string"
@@ -2775,7 +2806,7 @@ components:
           type:
             - "string"
             - "null"
-          description: "{network}:{address} of the pool or market, or null when there is none."
+          description: "Address of the pool or market, such as eth-mainnet:0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2; null when there's none."
         token:
           type: "object"
           properties:
@@ -2783,7 +2814,7 @@ components:
               type:
                 - "string"
                 - "null"
-              description: "{network}:{address}; null for the network's native coin."
+              description: "Token address, such as eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48; null for the network's native coin."
             symbol:
               type:
                 - "string"
@@ -2801,46 +2832,48 @@ components:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "How much of the token the position holds, in whole tokens (not raw units). Decimal string."
+          description: "Amount the position holds, in whole tokens."
         tokenPriceUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "The price of one token in USD. Decimal string."
+          description: "Price of one token in USD."
         valueUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "The position's value in USD. Positive for a loan, where it is the debt. Decimal string."
+          description: "Value of the position in USD. Positive for a loan, where it's the amount owed."
         valueChange1dUsd:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "The position's value change over the last day, in USD. Decimal string."
+          description: "Change in the position's value over the last day, in USD."
         valueChange1dPercent:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "The position's value change over the last day, in percent. Decimal string."
+          description: "Change in the position's value over the last day, in percent."
         lastUpdated:
           type:
             - "string"
             - "null"
           format: "date-time"
-          description: "When the position's record was last updated (ISO 8601 UTC), or null when unknown. Not when this response was produced, and not necessarily the wallet's last action."
+          description: "When the position's record was last updated; not when this response was made, and not necessarily the wallet's last action."
     Dapp:
       type: "object"
       properties:
         id:
           type: "string"
+          description: "Dapp id; DeFi positions name dapps by it."
         name:
           type:
             - "string"
             - "null"
+          description: "Display name."
         description:
           type:
             - "string"
@@ -2849,6 +2882,7 @@ components:
           type:
             - "string"
             - "null"
+          description: "The dapp's website."
     PoolResponse:
       type: "object"
       required:
@@ -2875,7 +2909,7 @@ components:
               type:
                 - "string"
                 - "null"
-              description: "Opaque page key. Pass back unchanged with the same filters. Null means there are no more pages."
+              description: "Key for the next page; null on the last page."
     PoolListResponse:
       type: "object"
       required:
@@ -2944,7 +2978,7 @@ components:
               type:
                 - "string"
                 - "null"
-              description: "Opaque page key. Pass back unchanged with the same filters. Null means there are no more pages."
+              description: "Key for the next page; null on the last page."
     HoldersResponse:
       type: "object"
       required:
@@ -2992,20 +3026,25 @@ components:
           properties:
             address:
               type: "string"
+              description: "Wallet address."
             period:
               type: "string"
+              description: "The requested period."
             beginAt:
               type:
                 - "string"
                 - "null"
               format: "date-time"
+              description: "Start of the chart."
             endAt:
               type:
                 - "string"
                 - "null"
               format: "date-time"
+              description: "End of the chart."
             points:
               type: "array"
+              description: "Oldest first."
               items:
                 type: "object"
                 properties:
@@ -3015,7 +3054,7 @@ components:
                   valueUsd:
                     type: "string"
                     pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-                    description: "USD value of the wallet's tokens at that time. Decimal string."
+                    description: "USD value of the wallet's tokens at this time."
     DappsResponse:
       type: "object"
       required:
@@ -3032,7 +3071,7 @@ components:
               type:
                 - "string"
                 - "null"
-              description: "Opaque page key. Pass back unchanged. Null means there are no more pages."
+              description: "Key for the next page; null on the last page."
     DappResponse:
       type: "object"
       required:
@@ -3061,6 +3100,7 @@ components:
                 - "NOT_READY"
             message:
               type: "string"
+              description: "What went wrong, such as the invalid parameter's name."
     RateLimitErrorResponse:
       type: "object"
       required:
@@ -3086,7 +3126,7 @@ components:
           items:
             type: "string"
             description: "DEX slug, as in a pool's dex.id."
-          description: "Valid only when exactly one network is given. An unknown DEX slug returns INVALID_PARAMETER."
+          description: "DEX slugs, as in a pool's dex.id. Only with exactly one network. An unknown slug returns INVALID_PARAMETER."
         minLiquidityUsd:
           type: "number"
           minimum: 0
@@ -3102,13 +3142,13 @@ components:
             type: "string"
             pattern: "^[0-9A-Za-z]+$"
           maxItems: 50
-          description: "Quote token addresses, without network prefixes."
+          description: "Only pools quoted in one of these tokens."
         excludeHoneypots:
           type: "boolean"
           description: "Exclude honeypots. Not supported on Solana: true with solana-mainnet in networks returns INVALID_PARAMETER, and true without networks leaves Solana out."
         pageKey:
           type: "string"
-          description: "Opaque page key from the previous response's data.pageKey. Pass back unchanged with the same filters; omit on the first request."
+          description: "The pageKey from the previous response. Omit for the first page, and send the same filters with it."
     TopTradersResponse:
       type: "object"
       required:
