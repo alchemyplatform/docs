@@ -230,6 +230,7 @@ paths:
         - $ref: "#/components/parameters/from"
         - $ref: "#/components/parameters/to"
         - $ref: "#/components/parameters/tradePageSize"
+        - $ref: "#/components/parameters/includeAnomalous"
         - $ref: "#/components/parameters/pageKey"
       responses:
         "200":
@@ -248,11 +249,11 @@ paths:
                       trader: "0x61b00b90f9bc4df63bed3b511833e088d5ef9984"
                       tokenIn:
                         address: "eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
-                        amount: "2100"
+                        quantity: "2100"
                         priceUsd: "0.999403070582711"
                       tokenOut:
                         address: "eth-mainnet:0xa038a26bf960451b8ce75ec4c92013c6307f8e4e"
-                        amount: "1591.73991007776"
+                        quantity: "1591.73991007776"
                         priceUsd: "1.31852348171704"
                       volumeUsd: "2098.74644822369"
                       isAnomalous: false
@@ -399,7 +400,7 @@ paths:
                     - rank: 1
                       address: "0x37305b1cd40574e4c5ce33f8e8306be057fd7341"
                       label: "LITE PSM USDC A POCKET"
-                      amount: "2711047841.446635"
+                      quantity: "2711047841.446635"
                       percentOfSupply: "6.0139"
                       valueUsd: "2709477442.24"
         "400":
@@ -475,8 +476,8 @@ paths:
                       avgSellPriceUsd: "0.0019682564777480654"
                       buyCount: 1
                       sellCount: 6
-                      boughtAmount: "25711764.2569515"
-                      soldAmount: "25711764.256951544"
+                      boughtQuantity: "25711764.2569515"
+                      soldQuantity: "25711764.256951544"
                       boughtUsd: "59.1639705759342"
                       soldUsd: "50607.34655307605"
                     - rank: 2
@@ -488,8 +489,8 @@ paths:
                       avgSellPriceUsd: "0.00220166219280816813"
                       buyCount: 1
                       sellCount: 5
-                      boughtAmount: "22353414.6653784"
-                      soldAmount: "22353414.66537839"
+                      boughtQuantity: "22353414.6653784"
+                      soldQuantity: "22353414.66537839"
                       boughtUsd: "67.0552112415867"
                       soldUsd: "49214.66794892725"
         "400":
@@ -853,6 +854,7 @@ paths:
         - $ref: "#/components/parameters/from"
         - $ref: "#/components/parameters/to"
         - $ref: "#/components/parameters/tradePageSize"
+        - $ref: "#/components/parameters/includeAnomalous"
         - $ref: "#/components/parameters/pageKey"
       responses:
         "200":
@@ -871,11 +873,11 @@ paths:
                       trader: "0x2afaede2cc20f05766a42efaea85680afe81f6dc"
                       tokenIn:
                         address: "eth-mainnet:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
-                        amount: "0.000445940826243452"
+                        quantity: "0.000445940826243452"
                         priceUsd: "2014"
                       tokenOut:
                         address: "eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
-                        amount: "0.898527"
+                        quantity: "0.898527"
                         priceUsd: "0.999552405274758"
                       volumeUsd: "0.898124824054312"
                       isAnomalous: false
@@ -1311,6 +1313,7 @@ paths:
         - $ref: "#/components/parameters/from"
         - $ref: "#/components/parameters/to"
         - $ref: "#/components/parameters/tradePageSize"
+        - $ref: "#/components/parameters/includeAnomalous"
         - $ref: "#/components/parameters/pageKey"
       responses:
         "200":
@@ -1329,11 +1332,11 @@ paths:
                       trader: "0x8e92d28216ac924bbf01f2e7fe4fffd575ec3f17"
                       tokenIn:
                         address: "eth-mainnet:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
-                        amount: "0.0497594650888277"
+                        quantity: "0.0497594650888277"
                         priceUsd: "2012.14"
                       tokenOut:
                         address: "eth-mainnet:0x43dfc4159d86f3a37a5a4b3d4580b888ad7d4ddd"
-                        amount: "3605.5573289403"
+                        quantity: "3605.5573289403"
                         priceUsd: "0.0277690800476776"
                       volumeUsd: "100.123010083834"
                       isAnomalous: false
@@ -1394,8 +1397,8 @@ paths:
                       avgSellPriceUsd: "0.99995091219689819"
                       buyCount: 4819
                       sellCount: 9514
-                      boughtAmount: "249331.78984799996"
-                      soldAmount: "546430.9827609999"
+                      boughtQuantity: "249331.78984799996"
+                      soldQuantity: "546430.9827609999"
                       boughtUsd: "249351.7458134623"
                       soldUsd: "546404.1596645094"
                   methodology: "average_cost"
@@ -1651,6 +1654,14 @@ components:
         minimum: 1
         maximum: 300
         default: 100
+    includeAnomalous:
+      name: "includeAnomalous"
+      in: "query"
+      required: false
+      description: "Also return trades flagged as anomalous, with isAnomalous true."
+      schema:
+        type: "boolean"
+        default: false
     pageSize:
       name: "pageSize"
       in: "query"
@@ -2297,7 +2308,7 @@ components:
       type: "object"
       required:
         - "address"
-        - "amount"
+        - "quantity"
         - "priceUsd"
       properties:
         address:
@@ -2305,12 +2316,12 @@ components:
             - "string"
             - "null"
           description: "Token address, such as eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48."
-        amount:
+        quantity:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
-          description: "Amount, in whole tokens."
+          description: "Quantity, in whole tokens."
         priceUsd:
           type:
             - "string"
@@ -2379,7 +2390,7 @@ components:
           type:
             - "boolean"
             - "null"
-          description: "Whether the trade is flagged as unusual activity."
+          description: "Whether the trade is flagged as anomalous. Flagged trades are only returned with includeAnomalous=true."
         pool:
           description: "The pool the trade was made in. On pool trades, the requested pool."
           oneOf:
@@ -2461,7 +2472,7 @@ components:
         - "rank"
         - "address"
         - "label"
-        - "amount"
+        - "quantity"
         - "percentOfSupply"
         - "valueUsd"
       properties:
@@ -2477,7 +2488,7 @@ components:
             - "string"
             - "null"
           description: "Known name for the address, such as an exchange or bridge."
-        amount:
+        quantity:
           type:
             - "string"
             - "null"
@@ -2581,13 +2592,13 @@ components:
             - "null"
           minimum: 0
           description: "Number of sells."
-        boughtAmount:
+        boughtQuantity:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
           description: "Total bought, in whole tokens."
-        soldAmount:
+        soldQuantity:
           type:
             - "string"
             - "null"
@@ -2695,13 +2706,13 @@ components:
             - "null"
           minimum: 0
           description: "Number of sells."
-        boughtAmount:
+        boughtQuantity:
           type:
             - "string"
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
           description: "Total bought, in whole tokens."
-        soldAmount:
+        soldQuantity:
           type:
             - "string"
             - "null"

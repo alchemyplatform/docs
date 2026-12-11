@@ -42,7 +42,7 @@ Token addresses and pool ids carry their network as a prefix: `{network}:{addres
 
 DEX details use `dex: { id, name }`; `dex` can be `null` on a trade. Token `topPools` contains `{ id, poolIdType }` references and is empty when no pools are listed. Pool responses have `baseToken` and a primary `quoteToken`; multi-token pools also have `quoteTokens` containing all quote tokens. `feePercent` is available on single and batch pool endpoints.
 
-A trade `id` is unique per swap and has the format `{network}:{txHash}:{logIndex}`. Use it to distinguish multiple trades in one transaction. A trade names its `pool` and `dex`, has the token the trader sent into the pool as `tokenIn` and the token they received as `tokenOut`, and has `isAnomalous` to help filter unusual activity. `side` is `buy` when the trader received the pool’s base token and `sell` when they sent it. A token can be the base token in some pools and the quote token in others, so on [token trades](/docs/data/trading-api/endpoints/tokens/get-token-trades), tell whether the requested token was bought or sold by comparing its address with `tokenIn` and `tokenOut`, not from `side`.
+A trade `id` is unique per swap and has the format `{network}:{txHash}:{logIndex}`. Use it to distinguish multiple trades in one transaction. A trade names its `pool` and `dex`, has the token the trader sent into the pool as `tokenIn` and the token they received as `tokenOut`, and has `isAnomalous`, which is `true` for trades flagged as anomalous; those are only returned with `includeAnomalous=true`. `side` is `buy` when the trader received the pool’s base token and `sell` when they sent it. A token can be the base token in some pools and the quote token in others, so on [token trades](/docs/data/trading-api/endpoints/tokens/get-token-trades), tell whether the requested token was bought or sold by comparing its address with `tokenIn` and `tokenOut`, not from `side`.
 
 Activity windows, such as `priceChangePercent`, `volumeUsd`, and `txns` on pools, use the keys `last5m`, `last15m`, `last30m`, `last1h`, `last6h`, and `last24h`.
 
@@ -74,7 +74,7 @@ For token, pool, and wallet trades, provide `from` and `to` together or omit bot
 
 ## Interpret wallet PnL
 
-Wallet PnL is lifetime only, with `methodology: "average_cost"`. It returns realized and unrealized totals, `byNetwork` totals, and token rows with buy/sell counts, amounts, USD totals, and average prices.
+Wallet PnL is lifetime only, with `methodology: "average_cost"`. It returns realized and unrealized totals, `byNetwork` totals, and token rows with buy/sell counts, quantities, USD totals, and average prices.
 
 `networks` is required: a comma-separated list of EVM networks, or `solana-mainnet` alone; mixing them returns `INVALID_PARAMETER`. `sortBy` accepts `realizedPnlUsd`, `unrealizedPnlUsd`, `boughtUsd`, or `soldUsd`.
 
