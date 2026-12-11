@@ -12,7 +12,6 @@ info:
     We analyze the token's contract, onchain activity and market data.
 servers:
   - url: https://api.g.alchemy.com
-    description: Provisional base URL; it will be confirmed before general availability.
 # The API key is the {apiKey} path segment, so there is no header security scheme.
 security: []
 tags:
@@ -26,11 +25,11 @@ paths:
         - Token Protection
       summary: Get token protection
       description: |-
-        **Private preview:** Check the classification and signals for one ERC-20 token contract.
+        **Beta:** Available on Pay As You Go and Enterprise plans. Check the classification and signals for one ERC-20 token contract.
 
         If the token hasn't been analyzed yet, the response is `202 Accepted` with `{"data": null}`. Wait the number of seconds in the `Retry-After` response header, then send the same request again. `null` means "still analyzing", not a classification.
 
-        **Compute units:** pending
+        **Compute units:** 480
 
         Send your Alchemy API key in the URL path:
 
@@ -205,6 +204,13 @@ components:
             - arb-mainnet
             - opt-mainnet
             - robinhood-mainnet
+            - avax-mainnet
+            - linea-mainnet
+            - scroll-mainnet
+            - zksync-mainnet
+            - unichain-mainnet
+            - worldchain-mainnet
+            - celo-mainnet
     ScanResult:
       type: object
       required:
@@ -269,6 +275,7 @@ components:
             | `no_market` | Little or no evidence of an active market was found. |
             | `verified_legit` | The token is on a curated list of recognized tokens. |
             | `verified_factory` | The token was created by a recognized token factory. |
+            | `verified_lp` | The token is the liquidity pool (LP) token of a pool created by a recognized DEX. |
           items:
             type: string
         confidence:
