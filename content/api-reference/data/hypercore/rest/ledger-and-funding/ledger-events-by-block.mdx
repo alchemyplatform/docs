@@ -12,7 +12,7 @@ Retrieve non-funding ledger events across all accounts in a block or block range
 ## Limits and coverage
 
 * Coverage starts at block 744,217,010 on September 27, 2025. Requests entirely below that block return `422`.
-* A range can contain at most 100,000 blocks, counting both endpoints.
+* Request ranges of 2,000 blocks or fewer, counting both endpoints. To cover a longer span, send consecutive 2,000-block ranges. Larger ranges can time out.
 * The default page size is 2,000 records; `limit` can be at most 5,000.
 * Use the returned cursor to retrieve the next page.
 
@@ -36,7 +36,7 @@ See the [production bridge-hash example](/docs/data/hypercore/rest-api/transacti
 | `type` | string | Yes | Selects `ledgerEventsByBlock`. |
 | `block` | integer | Conditional | A single block height; use this or a block range. |
 | `startBlock` | integer | Conditional | First block of a range, inclusive. |
-| `endBlock` | integer | Conditional | Last block of a range, inclusive. `endBlock - startBlock + 1` must be at most 100,000. |
+| `endBlock` | integer | Conditional | Last block of a range, inclusive. Keep `endBlock - startBlock + 1` at 2,000 or fewer. |
 | `users` | string\[] | No | Return events involving these addresses. |
 | `types` | string\[] | No | Return only these event types, such as `deposit`, `withdraw`, `send`, or `spotTransfer`. |
 | `limit` | integer | No | Maximum records in a response. Default 2,000; maximum 5,000. |
@@ -96,7 +96,10 @@ This excerpt shows selected records and fields from a production response.
 
 When `X-Has-More` is `true`, repeat the same request with `cursor` set to the response's `X-Next-Cursor`. Continue until `X-Has-More` is `false`. Treat cursors as opaque.
 
+Results can trail the chain tip by a few seconds. When you follow the tip, request ranges that end at or before the block in `X-Latest-Block`.
+
 | Header | Description |
 | --- | --- |
 | `X-Has-More` | Whether another page is available. |
 | `X-Next-Cursor` | Cursor to pass in the next request. |
+| `X-Latest-Block` | Latest block included in the data behind this response. |

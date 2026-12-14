@@ -13,7 +13,7 @@ Read HyperCore account state, history, transactions, and metadata with Hyperliqu
 POST https://hyperliquid-mainnet.g.alchemy.com/v2/{apiKey}/info
 ```
 
-The history and transaction types are in private preview and enabled per app; contact your Alchemy account team for access.
+The history and transaction types are in private preview and enabled per app. To request access, contact your Alchemy account team with the app ID you want enabled. Requests for these types from an app that isn't enabled return `422`.
 
 These types are `userFillsByTime`, `userFills`, `historicalOrders`, `userTwapSliceFills`, `userFunding`, `userNonFundingLedgerUpdates`, `ledgerEventsByBlock`, `delegatorHistory`, `delegatorRewards`, `txDetails`, and `userDetails`.
 
@@ -105,7 +105,7 @@ Pagination depends on the request type:
 | `userFillsByTime` | Requires `startTime`. Returns up to 2,000 fills, oldest first. Continue with overlapping time windows and deduplicate fills by trade ID and order ID. |
 | `userNonFundingLedgerUpdates`, `userFunding` | With `startTime`, returns up to 2,000 records, oldest first. Without it, returns the most recent 2,000, newest first. Overlap windows and deduplicate records. |
 | `userTwapSliceFills` | Up to 2,000 slices, newest first. Page with `cursor` from `X-Next-Cursor` until `X-Has-More` is `false`. |
-| `ledgerEventsByBlock` | Page with `cursor` from `X-Next-Cursor` until `X-Has-More` is `false`. |
+| `ledgerEventsByBlock` | Request ranges of 2,000 blocks or fewer. Page with `cursor` from `X-Next-Cursor` until `X-Has-More` is `false`. |
 | `userDetails` | Page with the response body's `next_cursor` until it is `null`. |
 
 Forward time-window pagination for `userFillsByTime` is not capped at 10,000 fills. The `userFills` type serves the most recent fills from current node data and does not provide extended history.
@@ -120,9 +120,42 @@ Forward time-window pagination for `userFillsByTime` is not capped at 10,000 fil
 | `ledgerEventsByBlock` | From block 744,217,010 on September 27, 2025. |
 | `txDetails`, `userDetails` | Blocks from November 9, 2026 onward. |
 
+## Response headers
+
+| Header | Description |
+| --- | --- |
+| `X-Latest-Block` | Latest block included in the data behind this response. Don't page past this block. |
+| `X-Has-More` | `true` when another page is available. Returned by types that page with `cursor`. |
+| `X-Next-Cursor` | Opaque cursor to pass as `cursor` in the next request. Returned by types that page with `cursor`. |
+
+{/* TODO(preview): confirm which request types return X-Latest-Block before merge. Cielo relies on it for ledgerEventsByBlock. */}
+
+## Latency and freshness during private preview
+
+* **Latency.** Expect about 1 to 2 seconds per call for history and transaction types during private preview. Set client timeouts and concurrency with this in mind.
+* **Freshness.** History results can trail the chain tip by a few seconds. When paging toward the present, page only up to the block in `X-Latest-Block`, then pick up newer data in a later request or from [WebSocket streams](/docs/chains/websockets/hypercore).
+
+## Rate limits
+
+Rate limits apply per request type:
+
+{/* TODO(preview): placeholder values. Replace every TBD with confirmed limits before merge. */}
+
+| Request type | Limit |
+| --- | --- |
+| `userFillsByTime`, `userFills` | TBD |
+| `historicalOrders` | TBD |
+| `userTwapSliceFills` | TBD |
+| `userFunding`, `userNonFundingLedgerUpdates` | TBD |
+| `ledgerEventsByBlock` | TBD |
+| `delegatorHistory`, `delegatorRewards` | TBD |
+| `txDetails`, `userDetails` | TBD |
+
+A request over the limit returns `429` with a `Retry-After` header. Wait that many seconds before retrying.
+
 ## Errors
 
-A `422` response includes an error message. Check the message for request-validation or coverage information.
+A `422` response includes an error message. Check the message for request-validation or coverage information. A history or transaction request from an app that isn't enabled for the private preview also returns `422`.
 
 For `429` or `503`, retry with backoff and honor `Retry-After` if the response includes it.
 
