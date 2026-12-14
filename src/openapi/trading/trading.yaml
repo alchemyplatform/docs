@@ -201,12 +201,10 @@ paths:
                     address: "eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
                     name: "USD Coin"
                     symbol: "USDC"
-                    decimals: null
                   quoteToken:
                     address: "eth-mainnet:0xc824c41b34df9da25dc7dc4ef2a075c18bba3b83"
                     name: "ChainLink Protocol"
                     symbol: "LINK"
-                    decimals: null
         "400":
           $ref: "#/components/responses/Error400"
         "401":
@@ -825,12 +823,10 @@ paths:
                     address: "eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
                     name: "USD Coin"
                     symbol: "USDC"
-                    decimals: null
                   quoteToken:
                     address: "eth-mainnet:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
                     name: "Wrapped Ether"
                     symbol: "WETH"
-                    decimals: null
         "400":
           $ref: "#/components/responses/Error400"
         "401":
@@ -1885,7 +1881,24 @@ components:
             - "integer"
             - "null"
           minimum: 0
-          description: "Always null in OHLCV responses."
+    OHLCVToken:
+      type: "object"
+      required:
+        - "address"
+        - "name"
+        - "symbol"
+      properties:
+        address:
+          type: "string"
+          description: "Token address, such as eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48."
+        name:
+          type:
+            - "string"
+            - "null"
+        symbol:
+          type:
+            - "string"
+            - "null"
     PoolIdType:
       type:
         - "string"
@@ -2459,12 +2472,12 @@ components:
         baseToken:
           description: "The token the prices are for: on token OHLCV, the requested token."
           oneOf:
-            - $ref: "#/components/schemas/TokenRef"
+            - $ref: "#/components/schemas/OHLCVToken"
             - type: "null"
         quoteToken:
           description: "The pool's other token. Prices are in USD, not in this token."
           oneOf:
-            - $ref: "#/components/schemas/TokenRef"
+            - $ref: "#/components/schemas/OHLCVToken"
             - type: "null"
     Holder:
       type: "object"
