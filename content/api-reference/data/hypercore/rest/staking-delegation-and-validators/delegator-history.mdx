@@ -1,34 +1,31 @@
 ---
 title: "Delegator history"
-description: "HyperCore private-preview documentation."
+description: "Returns a user's delegation, deposit, and withdrawal history."
 ---
 
-<Markdown src="../../../../shared/preview-notice-october.mdx" />
+<Markdown src="../../../../shared/preview-notice-beta.mdx" />
 
 # Delegator history
 
-Returns a user's delegation, deposit, and withdrawal history.
+Retrieve delegation, staking deposit, and staking withdrawal history for an account.
 
+## Limits and coverage
 
-<Note>
-
-  **Coming with HyperCore.** This read is documented but is not yet callable.
-
-</Note>
+History includes records from the launch of staking in December 2024.
 
 ## Request
 
-`POST /{apiKey}/info`
+`POST https://hyperliquid-mainnet.g.alchemy.com/v2/{apiKey}/info`
 
-| Parameter | Type   | Required | Description                    |
-| --------- | ------ | -------- | ------------------------------ |
-| `type`    | string | Yes      | Selects `delegatorHistory`.    |
-| `user`    | string | Yes      | Master or sub-account address. |
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `type` | string | Yes | Selects `delegatorHistory`. |
+| `user` | string | Yes | Master or sub-account address. |
 
 ```json
 {
   "type": "delegatorHistory",
-  "user": "0x0000000000000000000000000000000000000000"
+  "user": "0x5ac99df645f3414876c816caa18b2d234024b487"
 }
 ```
 
@@ -47,6 +44,8 @@ Returns a user's delegation, deposit, and withdrawal history.
 
 ## Response example
 
+This excerpt shows selected records and fields from a production response.
+
 ```json
 [
   {
@@ -57,6 +56,15 @@ Returns a user's delegation, deposit, and withdrawal history.
         "validator": "0x5ac99df645f3414876c816caa18b2d234024b487",
         "amount": "10000.0",
         "isUndelegate": false
+      }
+    }
+  },
+  {
+    "time": 1735380381116,
+    "hash": "0xf5e606e23ab64020662e041a226ba7015e00c5caca9f7ec90cf4c99210aa4a89",
+    "delta": {
+      "cDeposit": {
+        "amount": "10000.0"
       }
     }
   }

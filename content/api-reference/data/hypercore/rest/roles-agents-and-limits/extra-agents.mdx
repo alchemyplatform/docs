@@ -1,0 +1,48 @@
+---
+title: "Extra agents"
+description: "Returns the API (agent) wallets a user has approved."
+---
+
+<Markdown src="../../../../shared/preview-notice-beta.mdx" />
+
+# Extra agents
+
+Returns the API (agent) wallets a user has approved to trade on their behalf.
+
+## Request
+
+`POST https://hyperliquid-mainnet.g.alchemy.com/v2/{apiKey}/info`
+
+| Parameter | Type   | Required | Description                     |
+| --------- | ------ | -------- | ------------------------------- |
+| `type`    | string | Yes      | Selects `extraAgents`.          |
+| `user`    | string | Yes      | Master or sub-account address.  |
+
+```json
+{
+  "type": "extraAgents",
+  "user": "0xdca93881dc77fbc892f6b5ae2c1781b9eb5c8eed"
+}
+```
+
+## Response fields
+
+| Field           | Type    | Description                                          |
+| --------------- | ------- | ---------------------------------------------------- |
+| `[]`            | array   | Approved agent wallets.                              |
+| `[].name`       | string  | Name given to the agent when it was approved.        |
+| `[].address`    | string  | Agent wallet address.                                |
+| `[].validUntil` | integer | Millisecond timestamp when the approval expires.     |
+
+## Response example
+
+This excerpt shows selected records and fields from a production response.
+
+```json
+[
+  {
+    "address": "0xf729086acd34d002abb2861e1c5b247c06707d74",
+    "validUntil": 1803107722227
+  }
+]
+```

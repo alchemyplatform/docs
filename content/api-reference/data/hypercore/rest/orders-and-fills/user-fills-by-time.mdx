@@ -1,0 +1,84 @@
+---
+title: "User fills by time"
+description: "Returns a user's trade fills over a time range, including spot and HIP-3 markets."
+---
+
+<Markdown src="../../../../shared/preview-notice-beta.mdx" />
+
+# User fills by time
+
+Retrieve fills over a time range across perpetual, spot, and HIP-3 markets.
+
+## Limits and coverage
+
+Returns up to 2,000 records, oldest first when you provide `startTime`. To continue, overlap the next window with the last returned timestamp and deduplicate records. See [Time ranges and pagination](/docs/data/hypercore/rest-api#time-ranges-and-pagination).
+
+This read supports extended history. Unlike `userFills`, it is not limited to the fills retained in current node data.
+
+## Request
+
+`POST https://hyperliquid-mainnet.g.alchemy.com/v2/{apiKey}/info`
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `type` | string | Yes | Selects `userFillsByTime`. |
+| `user` | string | Yes | Master or sub-account address. |
+| `startTime` | integer | Yes | Start time as a Unix timestamp in milliseconds. |
+| `endTime` | integer | No | End time as a Unix timestamp in milliseconds; defaults to the current time. |
+
+```json
+{
+  "type": "userFillsByTime",
+  "user": "0xdca93881dc77fbc892f6b5ae2c1781b9eb5c8eed",
+  "startTime": 1795063539000,
+  "endTime": 1795063540000
+}
+```
+
+## Response fields
+
+| Field              | Type    | Description                                                              |
+| ------------------ | ------- | ------------------------------------------------------------------------ |
+| `[]`               | array   | Fills in the requested range.                                            |
+| `[].coin`          | string  | Market name; spot pairs use `@{index}`.                                  |
+| `[].px`            | string  | Fill price.                                                              |
+| `[].sz`            | string  | Fill size.                                                               |
+| `[].side`          | string  | `B` for buy, `A` for sell.                                               |
+| `[].time`          | integer | Millisecond timestamp of the fill.                                       |
+| `[].startPosition` | string  | Position size before the fill.                                           |
+| `[].dir`           | string  | Direction, for example `Open Long` or `Close Short`.                     |
+| `[].closedPnl`     | string  | Realized profit and loss from the fill.                                  |
+| `[].hash`          | string  | Transaction hash of the order that produced the fill.                    |
+| `[].oid`           | integer | Order ID.                                                                |
+| `[].crossed`       | boolean | `true` when the order crossed the spread (taker).                        |
+| `[].fee`           | string  | Fee paid; negative for rebates.                                          |
+| `[].feeToken`      | string  | Token the fee was paid in.                                               |
+| `[].tid`           | integer | Trade ID.                                                                |
+| `[].builderFee`    | string  | Builder fee, present only when the order used a builder code.            |
+
+## Response example
+
+This excerpt shows selected records and fields from a production response.
+
+```json
+[
+  {
+    "coin": "BTC",
+    "px": "63540.0",
+    "sz": "0.00118",
+    "side": "B",
+    "time": 1795063539355,
+    "startPosition": "0.0",
+    "dir": "Open Long",
+    "closedPnl": "0.0",
+    "hash": "0x9434813ac6567a0295ae04491cdde60202870020615998d437fd2c8d855a53ed",
+    "oid": 609884914285,
+    "crossed": true,
+    "tid": 237489617481800,
+    "fee": "0.06238",
+    "feeToken": "USDC",
+    "twapId": null,
+    "builderFee": "0.02999"
+  }
+]
+```

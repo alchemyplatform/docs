@@ -1,0 +1,85 @@
+---
+title: "User TWAP slice fills"
+description: "Returns the fills produced by a user's TWAP orders."
+---
+
+<Markdown src="../../../../shared/preview-notice-beta.mdx" />
+
+# User TWAP slice fills
+
+Retrieve fills produced by your time-weighted average price (TWAP) orders, each tagged with its parent TWAP ID.
+
+## Limits and coverage
+
+* Returns up to 2,000 slice fills per response, newest first, including when you provide `startTime`.
+* Coverage starts on February 5, 2026, at 00:00 UTC. Requests whose `endTime` is before that boundary return `422`.
+* Continue through a fixed time window with a cursor. See [Pagination](#pagination).
+
+## Request
+
+`POST https://hyperliquid-mainnet.g.alchemy.com/v2/{apiKey}/info`
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `type` | string | Yes | Selects `userTwapSliceFills`. |
+| `user` | string | Yes | Master or sub-account address. |
+| `startTime` | integer | No | Start time as a Unix timestamp in milliseconds. |
+| `endTime` | integer | No | End time as a Unix timestamp in milliseconds. |
+| `cursor` | string | No | Value from the previous response's `X-Next-Cursor` header. |
+
+```json
+{
+  "type": "userTwapSliceFills",
+  "user": "0xb676a78f19227ffe9a97db93263fce675e547dbf",
+  "startTime": 1770249620000,
+  "endTime": 1770249622000
+}
+```
+
+## Response fields
+
+| Field      | Type    | Description                                                                                              |
+| ---------- | ------- | -------------------------------------------------------------------------------------------------------- |
+| `[]`       | array   | TWAP slice fills.                                                                                        |
+| `[].fill`  | object  | The fill, with the same fields as [userFillsByTime](/docs/data/hypercore/rest-api/orders-and-fills/user-fills-by-time). TWAP slices carry a zero `hash`. |
+| `[].twapId`| integer | ID of the TWAP order that produced the fill.                                                             |
+
+## Response example
+
+This excerpt shows selected records and fields from a production response.
+
+```json
+[
+  {
+    "fill": {
+      "coin": "@107",
+      "px": "35.457",
+      "sz": "24.86",
+      "side": "B",
+      "time": 1770249621027,
+      "startPosition": "16856.16866719",
+      "dir": "Buy",
+      "closedPnl": "0.0",
+      "hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "oid": 312090932127,
+      "crossed": true,
+      "tid": 183015693142433,
+      "fee": "0.01491599",
+      "feeToken": "HYPE",
+      "twapId": null
+    },
+    "twapId": 1571259
+  }
+]
+```
+
+## Pagination
+
+Keep the same time filters and pass the returned `X-Next-Cursor` value as `cursor` in the next request. Results remain newest first. Continue until `X-Has-More` is `false`.
+
+| Header | Description |
+| --- | --- |
+| `X-Has-More` | `true` when another page is available. |
+| `X-Next-Cursor` | Opaque cursor for the next request. |
+
+Use overlapping time windows and deduplicate records when you combine results. Do not assume that a record at a time boundary appears in only one response.
