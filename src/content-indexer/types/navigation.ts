@@ -24,6 +24,8 @@ interface SectionNavItem extends BaseNavItem {
   children: NavItem[];
   /** True for skip-slug sections: structural groupings that contribute no URL segment. */
   skipSlug?: boolean;
+  /** Explicit section URL root, retained in breadcrumbs for chain naming. */
+  urlPath?: string;
 }
 
 interface LinkNavItem extends BaseNavItem {
