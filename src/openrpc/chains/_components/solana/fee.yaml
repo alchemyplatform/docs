@@ -77,7 +77,8 @@ components:
           type: array
           items:
             type: string
-          description: Array of Base58-encoded Solana account public keys. Top-level key (sibling to options).
+          maxItems: 256
+          description: Array of Base58-encoded Solana account public keys. Top-level key (sibling to options). Max 256.
         options:
           $ref: "#/components/schemas/GetPriorityFeeEstimateOptions"
           description: Nested object for tuning; put priorityLevel, recommended, lookbackSlots, etc. here.
@@ -109,6 +110,10 @@ components:
         ignoreZeroFees:
           type: boolean
           description: When true, exclude zero-fee transactions from percentile calculation.
+        evaluateEmptySlotAsZero:
+          type: boolean
+          default: true
+          description: Count slots where an account had no activity as a zero fee.
         lookbackSlots:
           type: integer
           minimum: 1
@@ -117,7 +122,7 @@ components:
         recommended:
           type: boolean
           default: false
-          description: When true, return the recommended optimal fee (median).
+          description: "Return a single recommended fee: the 95th percentile of recent fees on the requested accounts, with a 10,000 micro-lamports/CU floor."
         detailedBreakdown:
           type: boolean
           default: false
