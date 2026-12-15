@@ -13,7 +13,7 @@ When [`rundler_getUserOperationStatus`](/docs/wallets/api-reference/bundler-api/
 
 ## Read the drop reason
 
-`dropReason` appears only when the status is `unknown` and the bundler has a record of dropping the operation. If the operation is mined or still pending, you get that status and no `dropReason`. Without a record, the response is unchanged: there is no `dropReason` key.
+`dropReason` appears only when the status is `unknown` and the bundler has a record of dropping the operation. If the operation is still pending, or the lookup finds it mined within the blocks it scans, you get that status and no `dropReason`. A mined operation outside the scanned range, for example one excluded by your `blockOption`, comes back as plain `unknown`. Without a record, the response is unchanged: there is no `dropReason` key.
 
 | Field            | Type                | Description                                                                                                   |
 | ---------------- | ------------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -95,9 +95,9 @@ Each reason is enforced either by the chain or only by the bundler:
 
 | `code`                                  | Meaning                                                                                                                                                                                                                    | Enforced by                | Can it still land?                                                               |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------- |
-| `expired`                               | The operation's validity window has passed. This is the `validUntil` set by the account or paymaster, such as a paymaster signature expiry. The bundler judges this by its own clock, which can run ahead of block time. | Chain                      | No, once the latest block's timestamp is past `validUntil`. Until then, for example on a lagging sequencer, an earlier bundle can still land it. |
+| `expired`                               | The operation's validity window has passed. This is the `validUntil` set by the account or paymaster, such as a paymaster signature expiry. The bundler judges this by its own clock, which can run ahead of block time. | Chain                      | No, once a finalized block's timestamp is past `validUntil`. Until then, for example on a lagging sequencer or after a re-org, an earlier bundle can still land it. |
 | `replaced` (`replacedBy` is mined)      | Another operation with the same sender and nonce was mined.                                                                                                                                                                | Chain                      | No, once the block containing `replacedBy` is finalized. Before that, a re-org can free the nonce again. |
-| `replaced` (`replacedBy` is pending)    | An operation with the same sender and nonce and higher fees took its place in the mempool.                                                                                                                                | Bundler only               | Only one of the two can land, since they share a nonce. Follow `replacedBy`.     |
+| `replaced` (`replacedBy` is not mined)  | An operation with the same sender and nonce and higher fees took its place in the mempool. The replacement can itself be dropped later, so its status can be `pending` or `unknown`. | Bundler only               | Only one of the two can land, since they share a nonce. Follow `replacedBy`. If the replacement is also dropped, an earlier bundle can still land the original. |
 | `staleAuthorization`                    | Its EIP-7702 authorization is no longer valid for the account's nonce.                                                                                                                                                     | Chain                      | Rarely: only if the account is already delegated to the authorization's address when an earlier bundle lands. |
 | `rejected`                              | Validation or execution failed when the bundler tried to bundle it, or the operation did not pass a bundler check. `message` has the EntryPoint revert reason, for example `AA21 didn't pay prefund`, or describes the check. Also used when the operation is not valid yet, its validity could not be determined, or it has too little time left before `validUntil` for the bundler to include it. | Chain state at that moment, or bundler policy | Yes, if the state changes and it is bundled again, or if an earlier bundle lands. |
 | `conditionNotMet`                       | The condition attached to a conditional operation did not hold.                                                                                                                                                            | Bundler check              | Yes.                                                                             |
@@ -120,17 +120,17 @@ A `dropReason` means the bundler removed the operation from its mempool and will
 The outcome is final only when:
 
 * Another operation consumed the same nonce and that operation is finalized, or
-* The operation's onchain `validUntil` has passed.
+* The operation's onchain `validUntil` has passed as of a finalized block, and the account or paymaster cannot extend it. Some validation logic reads the deadline from storage, for example a session key time range, so extending it can make an already signed operation valid again.
 
 ## Drop reasons are best effort
 
-* Drop records are kept for 48 hours.
+* Drop records are kept for up to 48 hours. Under load, the oldest records can be evicted sooner.
 * A missing `dropReason` does not mean the operation was not dropped. The bundler returns no reason rather than one it cannot stand behind. Records can be missing after a restart or an outage, or once they age out.
 * `droppedAtBlock` can be absent even when `dropReason` is present.
 
 ## Handle drops in your client
 
 * Treat `unknown` with no `dropReason` as unknown, not failed. Keep polling the same hash.
-* Treat a chain-enforced reason as final for that operation only once the deciding state is settled: the block that consumed the nonce is finalized, or the latest block's timestamp is past `validUntil`. Treat a bundler-only reason as "this bundler stopped trying".
+* Treat a chain-enforced reason as final for that operation only once the deciding state is settled: the block that consumed the nonce is finalized, or a finalized block's timestamp is past a `validUntil` that cannot be extended. Treat a bundler-only reason as "this bundler stopped trying".
 * Before you resubmit, reuse the same nonce (both key and sequence) so both attempts cannot execute. A new operation with the same nonce invalidates the earlier one only once the new one is included onchain. Until then, an earlier bundle can still land the original, so don't report it as cancelled yet.
 * Handle unknown `code` values gracefully, for example by treating them like `other`.
