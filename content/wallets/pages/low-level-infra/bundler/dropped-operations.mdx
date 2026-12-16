@@ -18,7 +18,7 @@ When [`rundler_getUserOperationStatus`](/docs/wallets/api-reference/bundler-api/
 | Field            | Type                | Description                                                                                                   |
 | ---------------- | ------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `code`           | string              | Why the operation was dropped. See [drop reason codes](#drop-reason-codes). New codes may be added.           |
-| `message`        | string, optional    | Human-readable detail about the drop.                                                                         |
+| `message`        | string, optional    | Human-readable detail about the drop. Match on `code`, not `message`: the wording can change.                 |
 | `replacedBy`     | hex string, optional | Hash of the operation that replaced this one. Set only for `replaced`.                                       |
 | `expiredAt`      | hex string, optional | Unix time, in seconds, of the deadline that passed. Set only for `expiredOnChain` and `expiredOffChain`.      |
 | `droppedAt`      | hex string          | Unix time, in seconds, when the bundler recorded the drop.                                                    |
@@ -79,6 +79,7 @@ Call `rundler_getUserOperationStatus` with the `replacedBy` hash to check the cu
     "pendingBundle": null,
     "dropReason": {
       "code": "expiredOnChain",
+      "message": "valid time range ended",
       "expiredAt": "0x6b21012c",
       "droppedAt": "0x6b210190",
       "droppedAtBlock": "0x1701840"
@@ -173,4 +174,5 @@ The outcome is final only when:
 * Treat `unknown` with no `dropReason` as unknown, not failed. Keep polling the same hash.
 * Treat a chain-enforced reason as final for that operation only once the deciding state is settled: the nonce sequence has advanced past it as of a finalized block, or a finalized block's timestamp is past a `validUntil` that cannot be extended. Treat a bundler-enforced reason as "this bundler stopped trying".
 * Before you resubmit, check whether the nonce is still unused. If it is, reuse it (both key and sequence) with the same sender and the same EntryPoint, so both attempts cannot execute. Each EntryPoint tracks nonces separately, so a retry through a different EntryPoint does not invalidate the original. If the nonce was consumed, wait until that is finalized, then check whether the intended action already happened (for example, from the `replacedBy` operation's receipt) before you retry it with the account's current nonce from the EntryPoint. Otherwise a re-org can drop the consuming operation and let both the original and the retry execute. A new operation with the same nonce invalidates the earlier one only once the new one is included onchain. Until then, an earlier bundle can still land the original, so don't report it as cancelled yet.
+* Branch on `code`, not on `message`. Messages are for people and their wording can change.
 * Handle `code` values you don't recognize, since more may be added. Treat them as "this bundler stopped trying", not as proof the operation can never land.
