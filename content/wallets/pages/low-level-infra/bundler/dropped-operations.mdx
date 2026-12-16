@@ -20,6 +20,7 @@ When [`rundler_getUserOperationStatus`](/docs/wallets/api-reference/bundler-api/
 | `code`           | string              | Why the operation was dropped. See [drop reason codes](#drop-reason-codes). New codes may be added.           |
 | `message`        | string, optional    | Human-readable detail about the drop.                                                                         |
 | `replacedBy`     | hex string, optional | Hash of the operation that replaced this one. Set only for `replaced`.                                       |
+| `expiredAt`      | hex string, optional | Unix time, in seconds, of the deadline that passed. Set only for `expiredOnChain` and `expiredOffChain`.      |
 | `droppedAt`      | hex string          | Unix time, in seconds, when the bundler recorded the drop.                                                    |
 | `droppedAtBlock` | hex string, optional | Block number when the bundler recorded the drop. May be absent.                                              |
 
@@ -62,7 +63,7 @@ curl https://eth-mainnet.g.alchemy.com/v2/YOUR_API_KEY \
 
 Call `rundler_getUserOperationStatus` with the `replacedBy` hash to check the current status of the operation that took its place. The record describes what happened at the time of the drop, so the replacement may since have been mined, dropped, or re-orged out.
 
-### Example: bundler sponsorship expired
+### Example: expired onchain
 
 ```json
 {
@@ -77,8 +78,33 @@ Call `rundler_getUserOperationStatus` with the `replacedBy` hash to check the cu
     "validAfter": null,
     "pendingBundle": null,
     "dropReason": {
-      "code": "sponsorshipExpired",
-      "message": "bundler sponsorship expired at unix time 1797325140",
+      "code": "expiredOnChain",
+      "expiredAt": "0x6b21012c",
+      "droppedAt": "0x6b210190",
+      "droppedAtBlock": "0x1701840"
+    }
+  }
+}
+```
+
+### Example: expired offchain
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "status": "unknown",
+    "receipt": null,
+    "userOperation": null,
+    "addedAtBlock": null,
+    "validUntil": null,
+    "validAfter": null,
+    "pendingBundle": null,
+    "dropReason": {
+      "code": "expiredOffChain",
+      "message": "bundler sponsorship expired",
+      "expiredAt": "0x6b210154",
       "droppedAt": "0x6b2101cc",
       "droppedAtBlock": "0x1701844"
     }
@@ -88,6 +114,19 @@ Call `rundler_getUserOperationStatus` with the `replacedBy` hash to check the cu
 
 ## Drop reason codes
 
+### Expiry: onchain or offchain
+
+Two codes report an expired deadline. Which deadline passed decides what you do next:
+
+| `code`            | Which deadline passed                                                                                                   | What to do                                                                            |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `expiredOnChain`  | The operation's own `validUntil`, by block timestamp. The chain would reject the operation.                             | Sign a new operation with a new deadline.                                             |
+| `expiredOffChain` | A deadline the bundler enforces, currently its sponsorship of the operation's gas. The operation itself may still be valid. | Resubmit the operation, with new sponsorship if you need it.                          |
+
+In both cases `expiredAt` is the deadline that passed.
+
+### All codes
+
 Each reason is enforced either by the chain or by the bundler:
 
 * **Chain:** the EntryPoint or the protocol rejects the operation, so no bundle can include it.
@@ -95,10 +134,10 @@ Each reason is enforced either by the chain or by the bundler:
 
 | `code`                                    | Meaning                                                                                                                                                                                                 | Enforced by | Can it still land?                                                                                                                                           |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `expired`                                 | The operation's own `validUntil` has passed, judged by block timestamp. This is the deadline set by the account or paymaster, such as a paymaster signature expiry.                                     | Chain       | No, barring a re-org. Treat it as settled once a finalized block's timestamp is past `validUntil`.                                                           |
+| `expiredOnChain`                          | The operation's own `validUntil` has passed, judged by block timestamp. This is the deadline set by the account or paymaster, such as a paymaster signature expiry. `expiredAt` is that deadline.         | Chain       | No, barring a re-org. Treat it as settled once a finalized block's timestamp is past `validUntil`.                                                           |
 | `replaced` (same-nonce operation mined)   | Another operation with the same sender and nonce was mined. `replacedBy` is its hash.                                                                                                                   | Chain       | No, barring a re-org. Treat it as settled once the block containing `replacedBy` is finalized.                                                               |
 | `replaced` (higher-fee replacement)       | An operation with the same sender and nonce and higher fees took its place in the mempool. `replacedBy` is its hash. The replacement can itself be dropped later, so check its current status.           | Bundler     | Only one of the two can land, since they share a nonce, so follow `replacedBy`. Apart from the short window after a broadcast, not through this bundler.     |
-| `sponsorshipExpired`                      | The bundler was covering this operation's gas, and that sponsorship expired before the operation was included. This deadline belongs to the bundler, not to the operation's own `validUntil`.            | Bundler     | Yes, if you also sent it to another bundler. Apart from the short window after a broadcast, not through this bundler.                                       |
+| `expiredOffChain`                         | A deadline set by the bundler passed before the operation was included. Today the only such deadline is the bundler's sponsorship of the operation's gas, and `message` names it. `expiredAt` is that deadline. The operation itself may still be valid. | Bundler     | Yes, if you also sent it to another bundler. Apart from the short window after a broadcast, not through this bundler.                                       |
 
 ### Removals without a drop reason
 
