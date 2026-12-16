@@ -121,8 +121,8 @@ Two codes report an expired deadline. Which deadline passed decides what you do 
 
 | `code`            | Which deadline passed                                                                                                   | What to do                                                                            |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `expiredOnChain`  | The operation's own `validUntil`, by block timestamp. The chain would reject the operation.                             | Sign a new operation with a new deadline.                                             |
-| `expiredOffChain` | A deadline the bundler enforces, currently its sponsorship of the operation's gas. The operation itself may still be valid. | Resubmit the operation, with new sponsorship if you need it.                          |
+| `expiredOnChain`  | The operation's own `validUntil`, by block timestamp, such as an expired Gas Manager paymaster signature. The chain would reject the operation unless the account or paymaster can extend the deadline. | Sign a new operation with a new deadline.                                             |
+| `expiredOffChain` | A deadline the bundler enforces, currently the sponsorship expiry period of [Bundler Sponsored Operations](/docs/wallets/transactions/sponsor-gas/bundler-sponsored-operations). The operation itself may still be valid. | Send the operation again with `eth_sendUserOperation`. For sponsorship, keep the `x-alchemy-policy-id` header and the zeroed gas fee fields. |
 
 In both cases `expiredAt` is the deadline that passed.
 
@@ -135,14 +135,14 @@ Each reason is enforced either by the chain or by the bundler:
 
 | `code`                                    | Meaning                                                                                                                                                                                                 | Enforced by | Can it still land?                                                                                                                                           |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `expiredOnChain`                          | The operation's own `validUntil` has passed, judged by block timestamp. This is the deadline set by the account or paymaster, such as a paymaster signature expiry. `expiredAt` is that deadline.         | Chain       | No, barring a re-org. Treat it as settled once a finalized block's timestamp is past `validUntil`.                                                           |
+| `expiredOnChain`                          | The operation's own `validUntil` has passed, judged by block timestamp. This is the deadline set by the account or paymaster. An expired Gas Manager paymaster signature reports `expiredOnChain`, not `expiredOffChain`. `expiredAt` is that deadline. | Chain       | No, barring a re-org, unless the account or paymaster can extend the deadline. Treat it as settled once a finalized block's timestamp is past a `validUntil` that cannot be extended. See [a drop is not final](#a-drop-is-not-final). |
 | `replaced` (same-nonce operation mined)   | Another operation with the same sender and nonce was mined. `replacedBy` is its hash.                                                                                                                   | Chain       | No, barring a re-org. Treat it as settled once the block containing `replacedBy` is finalized.                                                               |
 | `replaced` (higher-fee replacement)       | An operation with the same sender and nonce and higher fees took its place in the mempool. `replacedBy` is its hash. The replacement can itself be dropped later, so check its current status.           | Bundler     | Only one of the two can land, since they share a nonce, so follow `replacedBy`. Apart from the short window after a broadcast, not through this bundler.     |
-| `expiredOffChain`                         | A deadline set by the bundler passed before the operation was included. Today the only such deadline is the bundler's sponsorship of the operation's gas, and `message` names it. `expiredAt` is that deadline. The operation itself may still be valid. | Bundler     | Yes, if you also sent it to another bundler. Apart from the short window after a broadcast, not through this bundler.                                       |
+| `expiredOffChain`                         | A deadline set by the bundler passed before the operation was included. Today the only such deadline is the sponsorship expiry period of [Bundler Sponsored Operations](/docs/wallets/transactions/sponsor-gas/bundler-sponsored-operations), which starts when the bundler accepts the operation. `message` names the cause, and `expiredAt` is that deadline. The operation itself may still be valid. To request sponsorship again, send it again with `eth_sendUserOperation` and the `x-alchemy-policy-id` header. A new sponsorship expiry period starts when the bundler accepts it, and the policy is checked again, so the send fails if a policy limit has been reached. | Bundler     | Not through this bundler, apart from the short window after a broadcast. Its gas fee fields are zero for this bundler to fill in, so another bundler is unlikely to include it as is. |
 
 ### Removals without a drop reason
 
-This version records only the codes above. Many removals return plain `unknown` with no `dropReason`, for example:
+Today the bundler records only the codes above. Many removals return plain `unknown` with no `dropReason`, for example:
 
 * Operations the bundler rejects while building a bundle, such as ones that fail validation
 * Operations that stay in the mempool longer than the bundler allows
@@ -166,7 +166,7 @@ The outcome is final only when:
 ## Drop reasons are best effort
 
 * Drop records are kept for up to 48 hours. Under load, the oldest records can be evicted sooner.
-* A missing `dropReason` does not mean the operation was not dropped. Many removals have no code in this version, and the bundler returns no reason rather than one it cannot stand behind. Records can also be missing after a restart or an outage, or once they age out.
+* A missing `dropReason` does not mean the operation was not dropped. Many removals have no code today, and the bundler returns no reason rather than one it cannot stand behind. Records can also be missing after a restart or an outage, or once they age out.
 * `droppedAtBlock` can be absent even when `dropReason` is present.
 
 ## Handle drops in your client
