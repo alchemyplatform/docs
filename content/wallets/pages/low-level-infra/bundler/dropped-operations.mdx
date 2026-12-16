@@ -1,11 +1,15 @@
 ---
 title: Dropped operations
-description: Find out why the bundler dropped a UserOperation, whether it can still land onchain, and how to retry it safely.
+description: Find out why the bundler dropped a UserOperation, whether it can still land onchain, and what to do next.
 subtitle: Find out why the bundler dropped a UserOperation and whether it can still land onchain.
 slug: wallets/transactions/low-level-infra/bundler/dropped-operations
 ---
 
-When [`rundler_getUserOperationStatus`](/docs/wallets/api-reference/bundler-api/bundler-api-endpoints/rundler-get-user-operation-status) returns `unknown` for an operation the bundler removed from its mempool, the response can include a `dropReason` object. Use it to decide whether to keep waiting, resubmit, or give up on that operation.
+When [`rundler_getUserOperationStatus`](/docs/wallets/api-reference/bundler-api/bundler-api-endpoints/rundler-get-user-operation-status) returns `unknown` for an operation the bundler removed from its mempool, the response can include a `dropReason` object. Use it to decide whether to keep waiting, resubmit, or follow a replacement.
+
+<Warning>
+  `dropReason` is in beta and is not returned by default. [Contact support](mailto:support@alchemy.com) to have it enabled.
+</Warning>
 
 <Note>
   `dropReason` is only returned by `rundler_getUserOperationStatus`. [`wallet_getCallsStatus`](/docs/wallets/api-reference/smart-wallets/wallet-api-endpoints/wallet-get-calls-status) does not return it.
@@ -13,16 +17,16 @@ When [`rundler_getUserOperationStatus`](/docs/wallets/api-reference/bundler-api/
 
 ## Read the drop reason
 
-`dropReason` appears only when the status is `unknown` and the bundler has a record of dropping the operation. If the bundler finds a receipt for the operation, or still has it in its mempool, you get that status and no `dropReason`. `unknown` is the fallback when it finds neither. A mined operation outside the blocks the lookup scans, for example one excluded by your `blockOption`, can come back as `unknown`, with or without a `dropReason`. Without a record, the response is unchanged: there is no `dropReason` key.
+`dropReason` appears only when the status is `unknown` and the bundler has a record of dropping the operation. If the bundler finds a receipt for the operation, or still has it in its mempool, you get that status and no `dropReason`. If an operation is mined after it was dropped, its status becomes `mined` and `dropReason` disappears. Without a record, the response is unchanged: there is no `dropReason` key.
 
-| Field            | Type                | Description                                                                                                   |
-| ---------------- | ------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `code`           | string              | Why the operation was dropped. See [drop reason codes](#drop-reason-codes). New codes may be added.           |
-| `message`        | string, optional    | Human-readable detail about the drop. Match on `code`, not `message`: the wording can change.                 |
-| `replacedBy`     | hex string, optional | Hash of the operation that replaced this one. Set only for `replaced`.                                       |
-| `expiredAt`      | hex string, optional | Unix time, in seconds, of the deadline that passed. Set only for `expiredOnChain` and `expiredOffChain`.      |
-| `droppedAt`      | hex string          | Unix time, in seconds, when the bundler recorded the drop.                                                    |
-| `droppedAtBlock` | hex string, optional | Block number when the bundler recorded the drop. May be absent.                                              |
+| Field            | Type                 | Description                                                                                                    |
+| ---------------- | -------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `code`           | string               | Why the operation was dropped. See [drop reason codes](#drop-reason-codes). New codes may be added.            |
+| `message`        | string, optional     | Human-readable detail about the drop. Match on `code`, not `message`: the wording can change.                  |
+| `replacedBy`     | hex string, optional | Hash of the operation that took this one's place. Set only for `replaced`.                                     |
+| `expiredAt`      | hex string, optional | Unix time, in seconds, of the deadline that passed. Set only for `expiredOnChain` and `expiredOffChain`.       |
+| `droppedAt`      | hex string           | Unix time, in seconds, when the bundler recorded the drop.                                                     |
+| `droppedAtBlock` | hex string, optional | Latest block the bundler had seen when it recorded the drop. Omitted if unknown.                               |
 
 ### Example: replaced by another operation
 
@@ -115,46 +119,39 @@ Call `rundler_getUserOperationStatus` with the `replacedBy` hash to check the cu
 
 ## Drop reason codes
 
-### Expiry: onchain or offchain
+Two codes report an expired deadline, and which deadline passed decides what you do next. `expiredOnChain` means the operation's own deadline passed, so the chain would reject it. `expiredOffChain` means a deadline only the bundler enforces passed, and the operation itself may still be valid.
 
-Two codes report an expired deadline. Which deadline passed decides what you do next:
+Each reason is enforced either by the chain or by this bundler:
 
-| `code`            | Which deadline passed                                                                                                   | What to do                                                                            |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `expiredOnChain`  | The operation's own `validUntil`, by block timestamp, such as an expired Gas Manager paymaster signature. The chain would reject the operation unless the account or paymaster can extend the deadline. | Sign a new operation with a new deadline.                                             |
-| `expiredOffChain` | A deadline the bundler enforces, currently the sponsorship expiry period of [Bundler Sponsored Operations](/docs/wallets/transactions/sponsor-gas/bundler-sponsored-operations). The operation itself may still be valid. | Send the operation again with `eth_sendUserOperation`. For sponsorship, keep the `x-alchemy-policy-id` header and the zeroed gas fee fields. |
+* **Chain:** the EntryPoint rejects the operation, so no bundle can include it.
+* **This bundler (best effort):** the bundler stopped trying to include the operation, and the code says why. If a bundle with the operation in it was already broadcast, the operation can still be mined afterwards. Its status then becomes `mined` and `dropReason` disappears.
 
-In both cases `expiredAt` is the deadline that passed.
+| `code`                                  | Meaning                                                                                                                                                                                                                       | Enforced by  | Can it still land?                                                                                                                                                     | What to do                                                                                     |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `expiredOnChain`                        | The operation's own `validUntil` has passed, judged by block timestamp. This is the deadline its account or paymaster returned, for example an expired Gas Manager paymaster signature. `expiredAt` is that deadline.         | Chain        | No, barring a re-org, unless the account or paymaster reads its deadline from storage and can extend it. See [a drop is not final](#a-drop-is-not-final).             | Sign a new operation with a new deadline, for the same sender and nonce.                      |
+| `expiredOffChain`                       | A deadline only this bundler enforces passed before the operation was included. Today the only such deadline is the sponsorship expiry period of [Bundler Sponsored Operations](/docs/wallets/transactions/sponsor-gas/bundler-sponsored-operations). `message` names the cause, and `expiredAt` is the deadline. The operation itself may still be valid. | This bundler | Yes, if a bundle with it was already broadcast. Its gas fee fields are zero for this bundler to fill in, so another bundler is unlikely to include it as is.            | Resubmit the same operation (same sender and nonce), with a new sponsorship if it needs one.  |
+| `replaced` (same-nonce operation mined) | Another operation with the same sender and nonce was mined. `replacedBy` is its hash.                                                                                                                                         | Chain        | No, barring a re-org.                                                                                                                                                  | Follow the operation in `replacedBy`.                                                          |
+| `replaced` (higher-fee replacement)     | An operation with the same sender and nonce and higher fees took its place in this bundler's mempool. `replacedBy` is its hash.                                                                                               | This bundler | Only one of the two can be mined, since they share a nonce. If a bundle with the original was already broadcast, the original can still be mined.                      | Follow the operation in `replacedBy`.                                                          |
 
-### All codes
-
-Each reason is enforced either by the chain or by the bundler:
-
-* **Chain:** the EntryPoint or the protocol rejects the operation, so no bundle can include it.
-* **Bundler:** the bundler's own rules removed the operation. The bundler only reports these codes for an operation it has not recorded as sent in a bundle. Right after a bundle is broadcast, there is a short window before the bundler records it, so a bundle from this bundler can still land an operation reported with one of these codes.
-
-| `code`                                    | Meaning                                                                                                                                                                                                 | Enforced by | Can it still land?                                                                                                                                           |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `expiredOnChain`                          | The operation's own `validUntil` has passed, judged by block timestamp. This is the deadline set by the account or paymaster. An expired Gas Manager paymaster signature reports `expiredOnChain`, not `expiredOffChain`. `expiredAt` is that deadline. | Chain       | No, barring a re-org, unless the account or paymaster can extend the deadline. Treat it as settled once a finalized block's timestamp is past a `validUntil` that cannot be extended. See [a drop is not final](#a-drop-is-not-final). |
-| `replaced` (same-nonce operation mined)   | Another operation with the same sender and nonce was mined. `replacedBy` is its hash.                                                                                                                   | Chain       | No, barring a re-org. Treat it as settled once the block containing `replacedBy` is finalized.                                                               |
-| `replaced` (higher-fee replacement)       | An operation with the same sender and nonce and higher fees took its place in the mempool. `replacedBy` is its hash. The replacement can itself be dropped later, so check its current status.           | Bundler     | Only one of the two can land, since they share a nonce, so follow `replacedBy`. Apart from the short window after a broadcast, not through this bundler.     |
-| `expiredOffChain`                         | A deadline set by the bundler passed before the operation was included. Today the only such deadline is the sponsorship expiry period of [Bundler Sponsored Operations](/docs/wallets/transactions/sponsor-gas/bundler-sponsored-operations), which starts when the bundler accepts the operation. `message` names the cause, and `expiredAt` is that deadline. The operation itself may still be valid. To request sponsorship again, send it again with `eth_sendUserOperation` and the `x-alchemy-policy-id` header. A new sponsorship expiry period starts when the bundler accepts it, and the policy is checked again, so the send fails if a policy limit has been reached. | Bundler     | Not through this bundler, apart from the short window after a broadcast. Its gas fee fields are zero for this bundler to fill in, so another bundler is unlikely to include it as is. |
+To request sponsorship again for an `expiredOffChain` operation, send it again with `eth_sendUserOperation`, the `x-alchemy-policy-id` header, and the zeroed gas fee fields. A new sponsorship expiry period starts when the bundler accepts it. The policy is checked again at that point, so the send fails if a policy limit has been reached.
 
 ### Removals without a drop reason
 
-Today the bundler records only the codes above. Many removals return plain `unknown` with no `dropReason`, for example:
+Today the bundler records only the codes above. Every other removal returns plain `unknown` with no `dropReason`, for example operations that:
 
-* Operations the bundler rejects while building a bundle, such as ones that fail validation
-* Operations that stay in the mempool longer than the bundler allows
-* Operations dropped on request, such as with [`rundler_dropLocalUserOperation`](/docs/wallets/api-reference/bundler-api/bundler-api-endpoints/rundler-drop-local-user-operation)
+* The bundler rejected or removed while building a bundle, such as ones that fail validation
+* Were dropped with [`rundler_dropLocalUserOperation`](/docs/wallets/api-reference/bundler-api/bundler-api-endpoints/rundler-drop-local-user-operation)
+* Stayed in the mempool longer than the bundler allows
+* Use an entity, such as a paymaster or factory, that the bundler throttled or banned
+* Were evicted because the mempool was full
 
 `unknown` without a `dropReason` does not mean the bundler never saw the operation.
 
 ## A drop is not final
 
-A `dropReason` means the bundler removed the operation from its mempool and will not bundle it again unless you resubmit it. Depending on the code, the operation can still land onchain in three ways:
+A `dropReason` means the bundler removed the operation from its mempool and will not bundle it again unless you resubmit it. The operation can still be mined if:
 
-1. **A bundle carrying it was already broadcast.** The bundler can drop an operation while an earlier bundle transaction that includes it is still pending. A stuck sequencer or a slow mempool can mine that bundle later.
+1. **A bundle carrying it was already broadcast.** The bundle transaction can be mined later, for example on a stuck sequencer or a slow mempool.
 2. **Re-org.** If the bundle was mined in a block that is then orphaned, the bundle transaction returns to the node's mempool and can be mined again.
 3. **Another bundler.** If you also sent the same operation to another bundler, that bundler can still include it.
 
@@ -163,16 +160,26 @@ The outcome is final only when:
 * The account's nonce sequence for that key on that EntryPoint has advanced past the operation's nonce as of a finalized block, whether another operation used the nonce or the account called `incrementNonce`, or
 * The operation's onchain `validUntil` has passed as of a finalized block, and the account or paymaster cannot extend it. Some validation logic reads the deadline from storage, for example a session key time range, so extending it can make an already signed operation valid again.
 
-## Drop reasons are best effort
+## When a drop reason is missing
 
-* Drop records are kept for up to 48 hours. Under load, the oldest records can be evicted sooner.
-* A missing `dropReason` does not mean the operation was not dropped. Many removals have no code today, and the bundler returns no reason rather than one it cannot stand behind. Records can also be missing after a restart or an outage, or once they age out.
-* `droppedAtBlock` can be absent even when `dropReason` is present.
+Drop reasons are best effort: the bundler returns no reason rather than one that may be wrong. A missing `dropReason` does not mean the operation was not dropped. A reason can be missing when:
+
+* The removal is one the bundler does not record. See [removals without a drop reason](#removals-without-a-drop-reason).
+* The record is older than 48 hours, or was evicted sooner under load.
+* The bundler restarted or had an outage.
+* The status call did not search every block from the drop to the current head. A reason is only returned when it did, because otherwise the operation could have been mined unseen. With a limited block range, from your `blockOption` or the bundler's maximum scan width, a reason stops being returned once the drop is older than that range. A range that does not reach the head, or a block hash, returns no reason.
+* The drop just happened. A reason can be briefly absent right after a drop. Ask again.
 
 ## Handle drops in your client
 
+Whatever you do next, follow these rules:
+
+1. **Use the same sender and nonce as the dropped operation.** Only one operation per sender and nonce can be mined, so this keeps the original and your next attempt from both executing. Use the same EntryPoint too: each EntryPoint tracks nonces separately.
+2. **Don't report "failed" or "cancelled" on a bundler-enforced reason alone.** The operation may still land.
+3. **Only sign with a new nonce to redo the action once the account's nonce has moved past the old one in a finalized block.** Before you do, check whether the action already happened, for example from the receipt of the `replacedBy` operation.
+
+Also:
+
 * Treat `unknown` with no `dropReason` as unknown, not failed. Keep polling the same hash.
-* Treat a chain-enforced reason as final for that operation only once the deciding state is settled: the nonce sequence has advanced past it as of a finalized block, or a finalized block's timestamp is past a `validUntil` that cannot be extended. Treat a bundler-enforced reason as "this bundler stopped trying".
-* Before you resubmit, check whether the nonce is still unused. If it is, reuse it (both key and sequence) with the same sender and the same EntryPoint, so both attempts cannot execute. Each EntryPoint tracks nonces separately, so a retry through a different EntryPoint does not invalidate the original. If the nonce was consumed, wait until that is finalized, then check whether the intended action already happened (for example, from the `replacedBy` operation's receipt) before you retry it with the account's current nonce from the EntryPoint. Otherwise a re-org can drop the consuming operation and let both the original and the retry execute. A new operation with the same nonce invalidates the earlier one only once the new one is included onchain. Until then, an earlier bundle can still land the original, so don't report it as cancelled yet.
 * Branch on `code`, not on `message`. Messages are for people and their wording can change.
-* Handle `code` values you don't recognize, since more may be added. Treat them as "this bundler stopped trying", not as proof the operation can never land.
+* Handle `code` values you don't recognize, since more may be added. Treat them as "dropped, reason not understood", not as proof the operation can never land.
