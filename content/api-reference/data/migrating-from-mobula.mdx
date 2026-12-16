@@ -103,7 +103,12 @@ curl -X POST "https://api.g.alchemy.com/data/v1/YOUR_ALCHEMY_KEY/assets/tokens/b
     Tokens By Wallet also supports zkSync, Scroll, Linea, Unichain, Ink, Zora, Berachain, Story, HyperEVM, Monad, Robinhood Chain, Arc, Celo, Gnosis, Ronin, World Chain and more. Coverage varies by product, so check the [chain support page](https://dashboard.alchemy.com/chains) before you migrate each endpoint.
   </Step>
   <Step title="Update pagination and error handling">
-    Alchemy uses cursor pagination: pass the `pageKey` from one response into the next request. Multichain endpoints return HTTP 200 even when one network fails. They list the failures in `error.partialErrors`, so keep the successful data.
+    The Portfolio API endpoints and Transfers By Wallet use cursor pagination: pass the `pageKey` from one response into the next request. Solana methods paginate differently, so a loop that only checks for `pageKey` stops after the first page:
+
+    * **getTransactionsForAddress**: pass the `paginationToken` from one response in the next request's configuration object. It comes back `null` on the last page.
+    * **DAS `getAssetsByOwner`**: pass `page`, starting at 1, and increase it on each request. If you sort by `id`, you can page with `after` instead: pass the last asset's `id` from one response as `after` in the next request.
+
+    Multichain endpoints return HTTP 200 even when one network fails. They list the failures in `error.partialErrors`, so keep the successful data.
 
     Don't retry anything marked `unsupported`. On Transfers By Wallet that can be one category on a network rather than the whole network. Retry networks that timed out or returned an error, with a fixed number of attempts. See [Handling partial failures](/docs/reference/portfolio-apis#handling-partial-failures).
   </Step>
