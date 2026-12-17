@@ -1389,10 +1389,12 @@ paths:
                   address: "0x8e92d28216ac924bbf01f2e7fe4fffd575ec3f17"
                   realizedPnlUsd: "307281.7738573944"
                   unrealizedPnlUsd: "-32173.192627546752"
+                  tokenCount: 194
                   byNetwork:
                     - network: "eth-mainnet"
                       realizedPnlUsd: "307281.7738573944"
                       unrealizedPnlUsd: "-32173.192627546752"
+                      tokenCount: 194
                   tokens:
                     - address: "eth-mainnet:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
                       name: "USD Coin"
@@ -2661,6 +2663,7 @@ components:
         - "network"
         - "realizedPnlUsd"
         - "unrealizedPnlUsd"
+        - "tokenCount"
       properties:
         network:
           $ref: "#/components/schemas/Network"
@@ -2676,6 +2679,12 @@ components:
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
           description: "Unrealized PnL on this network, in USD."
+        tokenCount:
+          type:
+            - "integer"
+            - "null"
+          minimum: 0
+          description: "Number of tokens the wallet traded on this network."
     TokenPnl:
       type: "object"
       required:
@@ -2765,6 +2774,7 @@ components:
         - "address"
         - "realizedPnlUsd"
         - "unrealizedPnlUsd"
+        - "tokenCount"
         - "byNetwork"
         - "tokens"
         - "methodology"
@@ -2785,6 +2795,12 @@ components:
             - "null"
           pattern: "^-?[0-9]+(\\.[0-9]+)?$"
           description: "Profit or loss on tokens still held, at current prices, across the requested networks, in USD."
+        tokenCount:
+          type:
+            - "integer"
+            - "null"
+          minimum: 0
+          description: "Number of tokens the wallet traded across the requested networks: all of them, not just this page of tokens."
         byNetwork:
           type: "array"
           description: "Totals per network."
