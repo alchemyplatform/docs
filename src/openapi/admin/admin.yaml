@@ -418,6 +418,82 @@ paths:
                         items:
                           $ref: "#/components/schemas/Sponsorship"
 
+  "/api/gasManager/team-limits":
+    get:
+      summary: Get Team Limits
+      description: |
+        Returns your team's gas sponsorship limit and current usage. Use it to check how much sponsorship balance you have left, for example to alert before you run out.
+
+        Your remaining balance is `maxUsd` - `minedUsd` - `pendingUsd`.
+
+        If your team belongs to an [organization](/docs/dashboard-organizations), the values cover the whole organization.
+
+        Any team can call this endpoint; no allowlisting is required.
+
+        <Note title="Header Access Token">
+          To call this endpoint, you must use your [access token](/docs/how-to-create-access-keys) in the [authorization header](/docs/how-to-use-api-keys-in-http-headers) of the API request.
+        </Note>
+      operationId: get-team-limits
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Team limits fetched successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      month:
+                        type: string
+                        description: Month the usage applies to, in `YYYY-MM` format.
+                      teamUsdLimits:
+                        type: object
+                        description: Sponsorship limit and usage in USD.
+                        properties:
+                          minedUsd:
+                            type: number
+                            description: Sponsored gas already mined onchain, in USD.
+                          pendingUsd:
+                            type: number
+                            description: Sponsorships signed but not yet mined, in USD. These count against your limit as soon as they're signed.
+                          maxUsd:
+                            type: number
+                            description: Your sponsorship limit, in USD.
+                          creditUsd:
+                            type: number
+                            description: Credit amount, in USD.
+                          hasOpenInvoice:
+                            type: boolean
+                            description: Whether there is an open invoice.
+                      teamNetworkLimits:
+                        type: array
+                        description: Per-network limits and usage, in each network's native token.
+                        items:
+                          type: object
+                          properties:
+                            network:
+                              type: string
+                              description: Network identifier.
+                            chainId:
+                              type: string
+                              description: Chain ID of the network.
+                            currency:
+                              type: string
+                              description: Currency of the native token amounts for this network.
+                            minedNativeToken:
+                              type: string
+                              description: Sponsored gas already mined onchain, in the native token.
+                            pendingNativeToken:
+                              type: string
+                              description: Sponsorships signed but not yet mined, in the native token.
+                            maxNativeToken:
+                              type: string
+                              description: Sponsorship limit for the network, in the native token.
+
   "/api/gasManager/policy/{id}/webhookSigningKey":
     get:
       summary: Get Webhook Signing Key

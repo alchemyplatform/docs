@@ -91,7 +91,6 @@ For more details, check out the [Compute Units](/docs/reference/compute-units#wh
 | eth\_getAccountInfo                      | 60                          |               |
 | eth\_getFilterLogs                       | 60                          |               |
 | eth\_getLogs                             | 60                          |               |
-| alchemy\_getBlockByTimestamp             | 200                         | 1             |
 | txpool\_content                          | 500                         |               |
 | batch                                    | CU of method # times called |               |
 {/* cu:auto end */}
@@ -457,6 +456,12 @@ We want builders to be able to use as much of the NFT API as they need without w
 | alchemy\_getTokenBalances  | 20 |
 {/* cu:auto end */}
 
+# Token Protection API
+
+| Method      | CU  | Throughput CU |
+| ----------- | --- | ------------- |
+| tokens/scan | 480 | 1             |
+
 # Trace API
 
 {/* cu:auto product="trace" */}
@@ -499,9 +504,10 @@ We want builders to be able to use as much of the NFT API as they need without w
 # Utility API
 
 {/* cu:auto product="utility" */}
-| Method                          | CU  |
-| ------------------------------- | --- |
-| alchemy\_getTransactionReceipts | 250 |
+| Method                          | CU  | Throughput CU |
+| ------------------------------- | --- | ------------- |
+| alchemy\_getBlockByTimestamp    | 200 | 1             |
+| alchemy\_getTransactionReceipts | 250 |               |
 {/* cu:auto end */}
 
 # Wallet APIs
@@ -637,6 +643,7 @@ On average, a typical byte-priced webhook or WebSocket subscription event is abo
 | /eth/v1/beacon/rewards/attestations/\{epoch}                     | 20 |
 | /eth/v1/beacon/rewards/blocks/\{block\_id}                       | 20 |
 | /eth/v1/beacon/rewards/sync\_committee/\{block\_id}              | 20 |
+| /eth/v1/beacon/states/\{state\_id}/builders                      | 20 |
 | /eth/v1/beacon/states/\{state\_id}/committees                    | 20 |
 | /eth/v1/beacon/states/\{state\_id}/finality\_checkpoints         | 20 |
 | /eth/v1/beacon/states/\{state\_id}/fork                          | 20 |
@@ -766,6 +773,7 @@ On average, a typical byte-priced webhook or WebSocket subscription event is abo
 | /api/v2/balancehistory/\{address}    | 20 |
 | /api/v2/block-index/\{block\_height} | 20 |
 | /api/v2/block/\{block}               | 20 |
+| /api/v2/block/0                      | 20 |
 | /api/v2/sendtx                       | 20 |
 | /api/v2/sendtx/\{hex}                | 20 |
 | /api/v2/tickers                      | 20 |

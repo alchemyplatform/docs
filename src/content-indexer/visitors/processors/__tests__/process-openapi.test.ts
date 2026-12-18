@@ -503,8 +503,10 @@ describe("processOpenApiSpec", () => {
     expect(Array.isArray(result.navItem)).toBe(true);
     if (Array.isArray(result.navItem)) {
       expect(result.navItem).toHaveLength(1);
-      expect(result.navItem[0].type).toBe("endpoint");
-      expect(result.navItem[0].path).toBe("/admin-api/apps/list-apps");
+      expect(result.navItem[0]).toMatchObject({
+        type: "endpoint",
+        path: "/admin-api/apps/list-apps",
+      });
     }
   });
 });

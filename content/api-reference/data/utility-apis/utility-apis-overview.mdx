@@ -1,68 +1,14 @@
 ---
 title: Utility API Overview
-description: Enhanced APIs to get all transaction receipts for a block in one call and to find the block closest to a timestamp.
-subtitle: Enhanced APIs to get all transaction receipts for a block in one call and to find the block closest to a timestamp.
+description: Enhanced API to get all transaction receipts for a given block by number or block hash.
+subtitle: Enhanced API to get all transaction receipts for a given block by number or block hash.
 slug: reference/utility-api-overview
 ---
 
 # Intro
 
-The Utility API is a set of enhanced JSON-RPC methods for common block-level lookups that would otherwise take many standard RPC calls.
-
-| Method | What it does | Supported networks |
-| --- | --- | --- |
-| [alchemy\_getTransactionReceipts](/docs/data/utility-apis/transactions-receipts-endpoints/alchemy-get-transaction-receipts) | Gets all transaction receipts for a block by block number or block hash. | Mainnet and testnets on Ethereum, Polygon, Optimism, and Arbitrum |
-| [alchemy\_getBlockByTimestamp](/docs/data/utility-apis/block-by-timestamp-endpoints/alchemy-get-block-by-timestamp) | Returns the block closest to a given timestamp. | All EVM networks |
-
-# Transaction receipts
+An enhanced API that gets all transaction receipts for a given block by number or block hash.
 
 Fetch all transaction receipts for a **block number** or a **block hash** in one API call using the [alchemy\_getTransactionReceipts](/docs/data/utility-apis/transactions-receipts-endpoints/alchemy-get-transaction-receipts) method - for mainnet and testnets on Ethereum, Polygon, Optimism, and Arbitrum.
 
 The Transaction Receipts API [uses less Compute Units (CUs)](/docs/reference/compute-units) then batching all the [eth\_getTransactionReceipt](/docs/chains/ethereum/ethereum-api-endpoints/eth-get-transaction-receipt) calls for each transaction hash - **saving you on compute cost**.
-
-# Block by timestamp
-
-Find the block closest to a point in time in one API call using the [alchemy\_getBlockByTimestamp](/docs/data/utility-apis/block-by-timestamp-endpoints/alchemy-get-block-by-timestamp) method. Pass a Unix timestamp (seconds or milliseconds) or an ISO-8601 date-time, and you get back the same block object that [eth\_getBlockByNumber](/docs/chains/ethereum/ethereum-api-endpoints/eth-get-block-by-number) returns. Set `includeTransactions` to `true` to get full transaction objects instead of hashes.
-
-* If two blocks are equally close to the timestamp, the earlier block is returned.
-* Timestamps after the latest block return the latest block. Timestamps before genesis return the genesis block.
-* Batch requests are not supported yet. Send each call as its own request.
-
-<CodeGroup>
-  ```bash cURL
-  curl https://eth-mainnet.g.alchemy.com/v2/{apiKey} \
-    -X POST \
-    -H "Content-Type: application/json" \
-    -d '{"jsonrpc":"2.0","id":1,"method":"alchemy_getBlockByTimestamp","params":[{"timestamp":1700000000,"includeTransactions":false}]}'
-  ```
-
-  ```javascript JavaScript
-  const apiKey = "{apiKey}";
-
-  async function getBlockByTimestamp(timestamp) {
-    const response = await fetch(`https://eth-mainnet.g.alchemy.com/v2/${apiKey}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "alchemy_getBlockByTimestamp",
-        params: [{ timestamp, includeTransactions: false }],
-      }),
-    });
-
-    const body = await response.json().catch(() => ({}));
-    if (body.error) {
-      throw new Error(`RPC error ${body.error.code}: ${body.error.message}`);
-    }
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-    return body.result;
-  }
-
-  getBlockByTimestamp(1700000000)
-    .then((block) => console.log(parseInt(block.number, 16), parseInt(block.timestamp, 16)))
-    .catch(console.error);
-  ```
-</CodeGroup>
