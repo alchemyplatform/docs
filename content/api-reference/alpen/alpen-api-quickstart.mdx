@@ -1,7 +1,7 @@
 ---
 title: Alpen API Quickstart
-description: How to get started building on Alpen Testnet using Alchemy
-subtitle: How to get started building on Alpen Testnet using Alchemy
+description: How to get started building on Alpen using Alchemy
+subtitle: How to get started building on Alpen using Alchemy
 slug: reference/alpen-api-quickstart
 ---
 
@@ -10,13 +10,13 @@ slug: reference/alpen-api-quickstart
   <a href="https://dashboard.alchemy.com/signup">get started today</a>.
 </Tip>
 
-Alpen is a Bitcoin-native EVM chain built by Alpen Labs. It uses ZK proofs to inherit Bitcoin's security while offering EVM-compatible smart contracts and fast, low-cost transactions. Alpen Testnet is the public test network where developers can experiment with Bitcoin-secured financial applications like lending, borrowing, trading, and stablecoins.
+Alpen is a Bitcoin-native EVM chain built by Alpen Labs. It uses ZK proofs to inherit Bitcoin's security while offering EVM-compatible smart contracts and fast, low-cost transactions. Alchemy supports Alpen Mainnet for production apps and Alpen Testnet for development and testing.
 
 The Alpen API allows interaction with the Alpen network through a set of JSON-RPC methods. Because Alpen is EVM-compatible, its API is familiar to any developer who has worked with Ethereum's JSON-RPC APIs.
 
 ## Send your first request on Alchemy
 
-Let's use the [`viem`](https://www.npmjs.com/package/viem) package to create an Alpen Testnet client connected to Alchemy and fetch the latest block number.
+Let's use the [`viem`](https://www.npmjs.com/package/viem) package to create an Alpen Mainnet client connected to Alchemy and fetch the latest block number.
 
 <CodeGroup>
   ```text npm
@@ -32,15 +32,32 @@ Let's use the [`viem`](https://www.npmjs.com/package/viem) package to create an 
 
 <CodeGroup>
 ```js
-import { createPublicClient, http } from "viem";
-import { alpenTestnet } from "viem/chains";
+import { createPublicClient, defineChain, http } from "viem";
+
+const alchemyUrl = "https://alpen-mainnet.g.alchemy.com/v2/YOUR_ALCHEMY_API_KEY";
+
+const alpenMainnet = defineChain({
+  id: 29032,
+  name: "Alpen Mainnet",
+  nativeCurrency: { name: "Bitcoin", symbol: "BTC", decimals: 18 },
+  rpcUrls: {
+    default: { http: [alchemyUrl] },
+  },
+  blockExplorers: {
+    default: { name: "Alpen Explorer", url: "https://explorer.mainnet.alpen.org" },
+  },
+});
 
 const client = createPublicClient({
-  chain: alpenTestnet,
-  transport: http("https://alpen-testnet.g.alchemy.com/v2/YOUR_ALCHEMY_API_KEY"),
+  chain: alpenMainnet,
+  transport: http(alchemyUrl),
 });
 ```
 </CodeGroup>
+
+<Tip title="Using Alpen Testnet?">
+  Use chain ID `20310` and the `https://alpen-testnet.g.alchemy.com/v2/YOUR_ALCHEMY_API_KEY` endpoint instead.
+</Tip>
 
 Now that you've created a client connected to Alchemy, you can continue with some basics:
 
