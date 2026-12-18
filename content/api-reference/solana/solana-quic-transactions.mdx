@@ -14,8 +14,8 @@ FastSend is Alchemy's low-latency transaction landing service for Solana. This p
 
 You need:
 
-* An Alchemy API key from a team that's in the FastSend beta. This is the same key that you use for the FastSend HTTP endpoints.
-* A signed Solana transaction that includes a tip and a priority fee. FastSend rejects transactions without both.
+- An Alchemy API key from a team that is in the FastSend beta. This is the same key that you use for the FastSend HTTP endpoints.
+- A signed Solana transaction that includes a tip and a priority fee. FastSend rejects transactions without both.
 
 The tip must go to one of these accounts:
 
@@ -38,11 +38,20 @@ The minimum tip and your TPS limit are on the FastSend page of your app in the [
 
 Connect to the region closest to your servers. All endpoints are on Solana mainnet.
 
-{/* TODO(DOCS-233): add the other regions and the HTTP endpoints from the source endpoint table. */}
-
-| Region | QUIC endpoint |
+| Region | Address |
 | --- | --- |
+| New York | `solana-mainnet-ewr.fastsend.alchemy.com:8009` |
 | Frankfurt | `solana-mainnet-fra.fastsend.alchemy.com:8009` |
+| Tokyo | `solana-mainnet-tyo.fastsend.alchemy.com:8009` |
+
+## QUIC compared with HTTP
+
+|  | HTTP (JSON-RPC) | QUIC |
+| --- | --- | --- |
+| Connection | A request for each transaction | One connection that stays open |
+| Parallel sends | More requests or more connections | Many streams on one connection |
+| Payload | JSON with a base64 or base58 transaction | The raw transaction bytes |
+| Response | A JSON-RPC result | No response |
 
 ## Connect
 
@@ -58,15 +67,15 @@ If you send any other ALPN, or no ALPN, the server refuses the handshake.
 
 Your client must send a self-signed TLS client certificate:
 
-* Put your API key in the certificate's subject common name (CN). The key is 1 to 128 visible ASCII characters.
-* Any key type works, for example P-256 or Ed25519.
-* Your client must hold the certificate's private key. The server checks the handshake signature.
+- Put your API key in the certificate's subject common name (CN). The key is 1 to 128 visible ASCII characters.
+- Any key type works, for example P-256 or Ed25519.
+- Your client must hold the certificate's private key. The server checks the handshake signature.
 
 If you send no certificate, the server refuses the handshake.
 
 ### 3. Server certificate
 
-The server uses a self-signed certificate that changes every time the service restarts. Your client must skip the server certificate check. Solana TPU clients do this already. Don't pin the certificate, because it changes.
+The server uses a self-signed certificate that changes every time the service restarts. Your client must skip the server certificate check. Solana TPU clients do this already. Do not pin the certificate, because it changes.
 
 ### 4. Server name
 
@@ -78,46 +87,35 @@ Any server name works in your connect call.
 2. Open a unidirectional stream on the connection.
 3. Write the transaction bytes to the stream, then finish the stream.
 
-Send one transaction for each stream. Write only the transaction bytes, with no length, prefix, or framing. The server doesn't accept bidirectional streams, and it doesn't send a response.
+Send one transaction for each stream. Write only the transaction bytes, with no length, prefix, or framing. The server does not accept bidirectional streams, and it does not send a response.
 
-The server drops a transaction with no error if it's malformed, larger than 1,232 bytes, a v1 message, or has a tip below the minimum. Only legacy and v0 transactions are accepted.
+The server drops a transaction with no error if it is malformed, larger than 1,232 bytes, a v1 message, or has a tip below the minimum. Only legacy and v0 transactions are accepted.
 
-To find out if a transaction landed, take its signature from the signed transaction. Then check it with [`getSignatureStatuses`](/docs/chains/solana/solana-api-endpoints/get-signature-statuses) on any Solana RPC endpoint:
-
-```bash
-curl https://solana-mainnet.g.alchemy.com/v2/{apiKey} \
-  -X POST \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "id": 1,
-    "method": "getSignatureStatuses",
-    "params": [["<transaction signature>"]]
-  }'
-```
+To find out if a transaction landed, take its signature from the signed transaction. Then check it with [`getSignatureStatuses`](/docs/chains/solana/solana-api-endpoints/get-signature-statuses) on any Solana RPC endpoint.
 
 ## Limits
 
 | Limit | Value |
 | --- | --- |
-| TPS | Per API key, across HTTP and QUIC together. See the FastSend page of your app in the Alchemy Dashboard. |
-| Minimum tip | See the FastSend page of your app in the Alchemy Dashboard. |
-| Transaction size | 1,232 bytes |
+| Transaction size | 1,232 bytes at most |
 | Transaction versions | Legacy and v0 |
-| Connections | 10 per API key, 8 per IP address |
+| Concurrent streams for each connection | 128. More streams wait until one finishes. |
+| Time to write a stream | 5 seconds from when the server accepts the stream. After that, the transaction is dropped. |
 | Idle timeout | 30 seconds |
+| Connections | 10 for each API key, and 8 from each IP address |
+| Transactions a second | Your key's TPS limit, across HTTP and QUIC together |
 
 ## Keep the connection open
 
 Opening a connection takes time, so open one and use it for all your transactions:
 
-* Send keep-alive pings more often than every 30 seconds, for example every 25 seconds. The server closes a connection after 30 seconds with no traffic, and it doesn't send keep-alives itself.
-* Reconnect automatically when the connection closes. Close code `0` means the server is shutting down.
-* Use no more than 10 connections for each API key, and no more than 8 from each IP address.
+- Send keep-alive pings more often than every 30 seconds, for example every 25 seconds. The server closes a connection after 30 seconds with no traffic, and it does not send keep-alives itself.
+- Reconnect automatically when the connection closes. Close code 0 means the server is shutting down.
+- Use no more than 10 connections for each API key, and no more than 8 from each IP address.
 
 ## Existing Solana clients
 
-`solana-tpu-client` and `solana-quic-client` don't work without changes. They make their certificate from a Solana keypair, and that certificate has no common name, so it doesn't carry your API key. The server accepts the handshake, then closes the connection at once with code `1`.
+`solana-tpu-client` and `solana-quic-client` do not work without changes. They make their certificate from a Solana keypair, and that certificate has no common name, so it does not carry your API key. The server accepts the handshake, then closes the connection at once with code 1.
 
 To use these clients, give them your own certificate with your API key as the common name. You can make one with the Rust `rcgen` crate, as the example below does.
 
@@ -259,7 +257,7 @@ export ALCHEMY_API_KEY="{apiKey}"
 cargo run
 ```
 
-For real traffic, keep the endpoint and the connection, and send all your transactions on that connection. Don't open a new connection for each transaction.
+For real traffic, keep the endpoint and the connection, and send all your transactions on that connection. Do not open a new connection for each transaction.
 
 ## Troubleshooting
 
@@ -267,11 +265,10 @@ For real traffic, keep the endpoint and the connection, and send all your transa
 
 The connection is never opened. Rust clients often show a general "crypto error" or "peer doesn't support any known protocol".
 
-| Cause | Fix |
-| --- | --- |
-| The client offered an ALPN other than `fastsend-tpu` or `solana-tpu`, or no ALPN. The server sends TLS alert `no_application_protocol` (120), which QUIC reports as crypto error `0x178`. | Set the ALPN to `fastsend-tpu`. |
-| The client sent no certificate. | Send a self-signed certificate with your API key as the common name. |
-| The client checks or pins the server certificate. | Skip the server certificate check. Don't pin the certificate. |
+| What the client sees | Cause | Fix |
+| --- | --- | --- |
+| TLS alert `no_application_protocol` (120), QUIC crypto error `0x178` | The ALPN is wrong or missing | Set the ALPN to `fastsend-tpu` |
+| The handshake is refused | The client sent no certificate | Send a client certificate with your API key as the common name |
 
 ### The connection closes after the handshake
 
@@ -279,20 +276,20 @@ The server closes the connection with an application error code.
 
 | Code | Meaning | What to do |
 | --- | --- | --- |
-| `0` | The server is shutting down. | Reconnect. |
-| `1` | Key refused: unknown key, or a certificate with no key in the common name. | Check the certificate's common name. |
-| `2` | Too many connections: more than 10 for the API key or 8 from the IP address. | Close unused connections. |
-| `3` | The key is rate-limited or over its monthly cap. | Wait, or raise the limit. |
-| `4` | The key check failed when you connected. | Retry. |
+| 0 | The server is shutting down | Reconnect |
+| 1 | The key is refused: the key is unknown, or the certificate has no key | Put your API key in the certificate common name, and check that the key is correct |
+| 2 | Too many connections: more than 8 from one IP address, or more than 10 for one key | Close the connections that you do not use |
+| 3 | The key is rate-limited, or it is over its monthly cap | Wait, or contact your Alchemy account team |
+| 4 | The server could not check the key | Try again |
 
 ### A stream is stopped
 
-The server can stop one stream (`STOP_SENDING`) and keep the connection open. That transaction isn't sent.
+The server can stop one stream (`STOP_SENDING`) and keep the connection open. That transaction is not sent.
 
-| Code | Meaning |
-| --- | --- |
-| `1` | Your team isn't in the FastSend beta. |
-| `2` | Your API key is over its TPS limit. |
+| Code | Meaning | What to do |
+| --- | --- | --- |
+| 1 | Your team is not in the FastSend beta | Contact your Alchemy account team |
+| 2 | Your key is over its TPS limit | Send more slowly |
 
 ## Related
 
