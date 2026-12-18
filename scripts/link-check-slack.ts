@@ -66,6 +66,7 @@ const DOCS_AGENT_PROMPT = [
   `${DOCS_AGENT_MENTION} please fix the broken links above. For each one:`,
   "• If the URL points to the wrong page on a domain we control, update it to the correct path.",
   "• If the page is gone, replace the link with the best current equivalent (prefer official docs).",
+  "• If a release tag link is broken (e.g. a client version in a changelog), keep the version text and repoint the URL using the first of these that exists: the correct GitHub release, the Docker Hub image tag, another accurate source. If none exist, remove the link.",
   "• If the failure is a 403/429/SSL/bot-block from a third-party domain, add the URL pattern to the `exclude` list in `lychee.toml` with a one-line comment explaining why.",
   "Open a single PR with the fixes and link this thread in the description.",
 ].join("\n");

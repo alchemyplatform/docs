@@ -161,39 +161,6 @@ paths:
   #               $ref: "#/components/schemas/ErrorResponse"
   #     operationId: get-transfers-by-address-placeholder
   # ####################################################
-  # # Utility APIs
-  # ####################################################
-  # "/{apiKey}/utility/blocks/by-timestamp":
-  #   get:
-  #     summary: Blocks by Timestamp
-  #     description: Fetches the first block before or after a given timestamp. Returns the block's number and on-chain timestamp.
-  #     tags: ["🛠️ Utility APIs"]
-  #     parameters:
-  #       - $ref: "#/components/parameters/apiKey"
-  #       - $ref: "#/components/parameters/networks"
-  #       - $ref: "#/components/parameters/timestamp"
-  #       - $ref: "#/components/parameters/direction"
-  #     responses:
-  #       "200":
-  #         description: Successful response
-  #         content:
-  #           application/json:
-  #             schema:
-  #               $ref: "#/components/schemas/BlockTimestampResponse"
-  #       "400":
-  #         description: "Bad Request: Malformed request or missing parameters."
-  #         content:
-  #           application/json:
-  #             schema:
-  #               $ref: "#/components/schemas/ErrorResponse"
-  #       "429":
-  #         description: "Too Many Requests: Rate limit exceeded."
-  #         content:
-  #           application/json:
-  #             schema:
-  #               $ref: "#/components/schemas/ErrorResponse"
-  #     operationId: blocks-by-timestamp
-  # ####################################################
   # # Webhooks
   # ####################################################
   # # NOTE: This should be hidden from the user.
@@ -249,25 +216,6 @@ components:
     #  schema:
     #    type: boolean
     #    default: true
-    timestamp:
-      name: timestamp
-      description: Unix or ISO timestamp
-      schema:
-        type: string
-        default: 2025-02-28T19:38:57Z
-      required: true
-      in: query
-    direction:
-      name: direction
-      required: true
-      description: Return the first block "BEFORE" or "AFTER" the provided timestamp
-      schema:
-        type: string
-        enum:
-          - BEFORE
-          - AFTER
-        default: AFTER
-      in: query
   schemas:
     ####################################################
     # Common Components
@@ -359,10 +307,11 @@ components:
       properties:
         addresses:
           type: array
+          maxItems: 3
           description: >
-            Array of wallet addresses and the networks to query them on. Maximum 2 addresses and maximum 5 networks per address.
+            Array of wallet addresses and the networks to query them on. Maximum 3 addresses and maximum 20 networks per address.
           items:
-            $ref: "#/components/schemas/AddressItem"
+            $ref: "#/components/schemas/AddressItemWith20Maximum"
         withMetadata:
           description: "Boolean - if set to `true`, returns metadata. Setting this to false will reduce payload size and may result in a faster API call."
           type: boolean
@@ -667,6 +616,11 @@ components:
               - arc-testnet
               - gnosis-mainnet
               - gnosis-chiado
+              - elysium-mainnet
+              - avax-mainnet
+              - giwa-sepolia
+              - tempo-mainnet
+              - tempo-moderato
           description: >
             Networks to query. You can query up to 5 networks per request. Reach out if
             you need more.
@@ -711,8 +665,10 @@ components:
             **Network support for `internal` and `specialnft`:** the `internal` category is
             only supported on Ethereum Mainnet (`eth-mainnet`), Base Mainnet (`base-mainnet`),
             Polygon Mainnet (`matic-mainnet`), Arc Mainnet (`arc-mainnet`), Arc Testnet
-            (`arc-testnet`), and Robinhood Chain Mainnet (`robinhood-mainnet`). The
-            `specialnft` category is only supported on Ethereum Mainnet (`eth-mainnet`).
+            (`arc-testnet`), Robinhood Chain Mainnet (`robinhood-mainnet`), Elysium Mainnet
+            (`elysium-mainnet`), Giwa Sepolia (`giwa-sepolia`), Avalanche Mainnet
+            (`avax-mainnet`), and BNB Smart Chain Mainnet (`bnb-mainnet`). The `specialnft`
+            category is only supported on Ethereum Mainnet (`eth-mainnet`).
             All other categories are supported on every network listed under `networks`.
         contractAddresses:
           type: array
@@ -1372,39 +1328,3 @@ components:
     #   required:
     #     - value
     #     - timestamp
-
-    ####################################################
-    # Utility APIs
-    ####################################################
-    BlockTimestampResponse:
-      type: object
-      properties:
-        data:
-          type: array
-          description: List of blocks
-          items:
-            $ref: "#/components/schemas/BlockTimestampResponseItem"
-      required:
-        - data
-
-    BlockTimestampResponseItem:
-      type: object
-      properties:
-        network:
-          type: string
-          description: Network identifier
-        block:
-          type: object
-          properties:
-            number:
-              type: integer
-              description: Block number
-            timestamp:
-              type: string
-              description: ISO timestamp of the block
-          required:
-            - number
-            - timestamp
-      required:
-        - network
-        - block

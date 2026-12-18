@@ -1,0 +1,119 @@
+---
+title: Migrating from Mobula
+description: Map your Mobula wallet data endpoints to Alchemy's Data APIs and update auth, chain identifiers, pagination and error handling.
+subtitle: Map your Mobula wallet data endpoints to Alchemy's Data APIs
+slug: reference/migrating-from-mobula
+---
+
+This guide is for teams that use Mobula for wallet data (balances, NFTs, transfer history, token prices and metadata) and want to run those workloads on [Alchemy's Data APIs](/docs/data). It maps each Mobula endpoint to its Alchemy equivalent and walks through the code changes.
+
+## What migrates
+
+Wallet workloads map one to one. One Alchemy request returns a wallet's balances, token metadata and USD prices across several networks, for EVM and Solana addresses.
+
+* [Portfolio API](/docs/reference/portfolio-apis): multichain token balances with metadata and USD prices, NFTs, and transfer history for a wallet.
+* [Prices API](/docs/reference/prices-api-quickstart): current prices by symbol (CEX and DEX combined) or by contract address (DEX), plus historical prices.
+* [Token API](/docs/reference/token-api-quickstart) and [NFT API](/docs/reference/nft-api-quickstart): token metadata, NFT ownership and collection data. On Solana, the [DAS API](/docs/reference/alchemy-das-apis-for-solana) covers these.
+* [Transfers API](/docs/reference/transfers-api-quickstart): full transfer history for an address, covering external, internal, ERC-20, ERC-721 and ERC-1155 transfers.
+* [Webhooks](/docs/reference/webhooks-overview): push notifications for address activity, NFT activity and custom onchain events.
+
+Trading analytics, such as PnL, DeFi positions, net-worth history, swap trades and DEX market data, are outside the scope of this guide. If you rely on them, [contact us](https://www.alchemy.com/contact-sales) about your use case.
+
+## Endpoint mapping
+
+Each Alchemy endpoint links to its reference page, which has the full request and response shape. The notes under each table cover limits and differences from Mobula.
+
+### Wallet balances and NFTs
+
+| Mobula endpoint | Alchemy endpoint |
+| --- | --- |
+| `GET /1/wallet/portfolio` | [Tokens By Wallet](/docs/data/portfolio-apis/portfolio-api-endpoints/portfolio-api-endpoints/get-tokens-by-address) |
+| `GET /1/wallet/nfts` | [NFTs By Wallet](/docs/data/portfolio-apis/portfolio-api-endpoints/portfolio-api-endpoints/get-nfts-by-address) |
+| `GET /1/metadata`, `GET /1/multi-metadata` | [alchemy_getTokenMetadata](/docs/data/token-api/token-api-endpoints/alchemy-get-token-metadata) |
+
+* **Tokens By Wallet** (`POST /data/v1/{apiKey}/assets/tokens/by-address`): multichain balances with token metadata and live USD prices in one call, for up to 2 addresses with up to 5 networks each per request. Native gas-token balances come back alongside ERC-20 and SPL tokens, and both EVM and Solana addresses work.
+* **NFTs By Wallet** (`POST /data/v1/{apiKey}/assets/nfts/by-address`): includes spam filtering, contract metadata and media URLs. For Solana, use `getAssetsByOwner` from the [DAS API](/docs/reference/alchemy-das-apis-for-solana).
+* **alchemy\_getTokenMetadata**: name, symbol, decimals and logo for any token contract. Send several calls in one JSON-RPC batch to replace multi-metadata.
+
+### Prices
+
+| Mobula endpoint | Alchemy endpoint |
+| --- | --- |
+| `GET /2/token/price`, `POST /2/token/price` (batch) | [Token Prices By Address](/docs/data/prices-api/prices-api-endpoints/prices-api-endpoints/get-token-prices-by-address) |
+| `GET /2/asset/details`, `GET /2/token/details` (these replace the deprecated `GET /1/market/data`) | [Token Prices By Symbol](/docs/data/prices-api/prices-api-endpoints/prices-api-endpoints/get-token-prices-by-symbol) |
+| `GET /2/token/price-at`, `GET /2/asset/price-history` | [Historical Token Prices](/docs/data/prices-api/prices-api-endpoints/prices-api-endpoints/get-historical-token-prices) |
+
+* **Token Prices By Address** (`POST /prices/v1/{apiKey}/tokens/by-address`): current DEX price by network and contract address. Pass up to 25 network and address pairs, across up to 3 networks, in the `addresses` array.
+* **Token Prices By Symbol** (`GET /prices/v1/{apiKey}/tokens/by-symbol`): combines CEX and DEX prices for each symbol, for up to 25 symbols per request. If you look tokens up by contract address, use the by-address endpoint instead.
+* **Historical Token Prices** (`POST /prices/v1/{apiKey}/tokens/historical`): one token per request, by symbol or address. Intervals: `5m` up to 7 days, `1h` up to 30 days, `1d` up to 1 year.
+
+### Activity and webhooks
+
+| Mobula endpoint | Alchemy endpoint |
+| --- | --- |
+| `GET /2/wallet/activity` | [Transfers By Wallet](/docs/data/portfolio-apis/portfolio-api-endpoints/portfolio-api-endpoints/get-transfers-by-address) |
+| `GET /2/wallet/activity` (single chain, full history) | [alchemy_getAssetTransfers](/docs/data/transfers-api/transfers-endpoints/alchemy-get-asset-transfers) |
+| `GET /2/wallet/activity` (Solana) | [getTransactionsForAddress](/docs/chains/solana/solana-api-endpoints/get-transactions-for-address) |
+| `POST /1/webhook` | [Address Activity webhook](/docs/reference/webhook-types) |
+
+* **Transfers By Wallet** (`POST /data/v1/{apiKey}/transfers/by-address`): transfer history for one wallet across up to 5 networks per request, ordered by block timestamp. In beta, on 15 EVM mainnets. It doesn't cover Solana, so use `getTransactionsForAddress` for Solana wallets.
+* **alchemy\_getAssetTransfers**: decoded external, internal, ERC-20, ERC-721 and ERC-1155 transfers on one network. Internal transfers are available on Ethereum, Polygon, Base, Arc, Robinhood Chain, Elysium, Avalanche and BNB Chain.
+* **getTransactionsForAddress**: transaction history for a Solana address through the Solana Node API.
+* **Address Activity webhook**: push notifications when watched addresses send or receive assets. Custom webhooks cover other onchain events. To create webhooks through the API, use the team Auth Token (Dashboard → Webhooks → Auth Token) in the `X-Alchemy-Token` header, not your app's API key.
+
+## Migrate in four steps
+
+<Steps>
+  <Step title="Get your Alchemy API key">
+    [Create an app in the Alchemy Dashboard](https://dashboard.alchemy.com/) and copy your API key. Request URLs differ by product, so follow the link in each mapping row for the exact path and request shape.
+  </Step>
+  <Step title="Update authentication and request shape">
+    Mobula takes the key in an `Authorization` or `x-api-key` header, with query parameters on most GET requests. Alchemy's Portfolio API takes the key in the URL path (`/data/v1/{apiKey}/…`). The Prices API takes it in the URL path (`/prices/v1/{apiKey}/…`) or as a `Bearer` token in the `Authorization` header. Most wallet endpoints are POST requests with a JSON body.
+
+    A Mobula request:
+
+```bash
+curl "https://api.mobula.io/api/1/wallet/portfolio?wallet=0xYOUR_ADDRESS&blockchains=ethereum,base" \
+  -H "Authorization: YOUR_MOBULA_KEY"
+```
+
+    The Alchemy equivalent:
+
+```bash
+curl -X POST "https://api.g.alchemy.com/data/v1/YOUR_ALCHEMY_KEY/assets/tokens/by-address" \
+  -H "Content-Type: application/json" \
+  -d '{"addresses":[{"address":"0xYOUR_ADDRESS","networks":["eth-mainnet","base-mainnet"]}]}'
+```
+
+  </Step>
+  <Step title="Update chain identifiers">
+    Mobula accepts chain names or prefixed IDs such as `evm:1` and `solana:solana`. Alchemy uses string network slugs, passed as an array when you query several chains at once.
+
+    | Chain | Mobula chain ID | Alchemy network |
+    | --- | --- | --- |
+    | Ethereum | `evm:1` | `eth-mainnet` |
+    | Base | `evm:8453` | `base-mainnet` |
+    | Arbitrum | `evm:42161` | `arb-mainnet` |
+    | Optimism | `evm:10` | `opt-mainnet` |
+    | BNB Chain | `evm:56` | `bnb-mainnet` |
+    | Polygon | `evm:137` | `matic-mainnet` |
+    | Avalanche C-Chain | `evm:43114` | `avax-mainnet` |
+    | Solana | `solana:solana` | `solana-mainnet` |
+
+    Tokens By Wallet also supports zkSync, Scroll, Linea, Unichain, Ink, Zora, Berachain, Story, HyperEVM, Monad, Robinhood Chain, Arc, Celo, Gnosis, Ronin, World Chain and more. Coverage varies by product, so check the [chain support page](https://dashboard.alchemy.com/chains) before you migrate each endpoint.
+  </Step>
+  <Step title="Update pagination and error handling">
+    The Portfolio API endpoints and Transfers By Wallet use cursor pagination: pass the `pageKey` from one response into the next request. Solana methods paginate differently, so a loop that only checks for `pageKey` stops after the first page:
+
+    * **getTransactionsForAddress**: pass the `paginationToken` from one response in the next request's configuration object. It comes back `null` on the last page.
+    * **DAS `getAssetsByOwner`**: pass `page`, starting at 1, and increase it on each request. If you sort by `id`, you can page with `after` instead: pass the last asset's `id` from one response as `after` in the next request.
+
+    Multichain endpoints return HTTP 200 even when one network fails. They list the failures in `error.partialErrors`, so keep the successful data.
+
+    Don't retry anything marked `unsupported`. On Transfers By Wallet that can be one category on a network rather than the whole network. Retry networks that timed out or returned an error, with a fixed number of attempts. See [Handling partial failures](/docs/reference/portfolio-apis#handling-partial-failures).
+  </Step>
+</Steps>
+
+## Get help with your migration
+
+We can map your current Mobula call pattern to Alchemy endpoints and help you validate the results before you move production traffic. [Contact us](https://www.alchemy.com/contact-sales) to talk through your migration.
