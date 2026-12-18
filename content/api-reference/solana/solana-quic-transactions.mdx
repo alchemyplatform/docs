@@ -1,230 +1,220 @@
 ---
-title: Send Solana transactions over QUIC
-description: Send signed Solana transactions to Alchemy over a persistent QUIC connection, authenticated with your API key in a client certificate.
-subtitle: Send signed Solana transactions to Alchemy over a persistent QUIC connection, authenticated with your API key in a client certificate.
+title: "FastSend: send Solana transactions over QUIC"
+description: Send signed Solana transactions to FastSend, Alchemy's low-latency transaction landing service, over a persistent QUIC connection.
+subtitle: Send signed Solana transactions to FastSend, Alchemy's low-latency transaction landing service, over a persistent QUIC connection.
 ---
 
-{/* TODO(DOCS-233): fill in the endpoint address, networks, and beta access steps before this PR leaves draft. */}
+FastSend is Alchemy's low-latency transaction landing service for Solana. This page tells you how to send transactions to FastSend over QUIC. QUIC is faster than HTTP because one connection stays open and carries many transactions as raw bytes.
 
 <Info title="Beta">
-  QUIC transaction sending is in beta. Your team must be enabled for the beta before the server accepts your transactions.
+  FastSend is in beta. Only teams in the beta can send transactions.
 </Info>
 
-Use this page to send signed Solana transactions to Alchemy over QUIC instead of `sendTransaction` over HTTPS. You open one long-lived QUIC connection, then write each transaction as raw bytes on its own stream. There's no JSON-RPC envelope, no base64 encoding, and no new connection per request.
+## Before you start
 
-By the end, you'll have a Rust client that authenticates with your Alchemy API key and sends a transaction.
+You need:
 
-## How it works
+* An Alchemy API key from a team that's in the FastSend beta. This is the same key that you use for the FastSend HTTP endpoints.
+* A signed Solana transaction that includes a tip and a priority fee. FastSend rejects transactions without both.
 
-* **Same protocol as a Solana TPU.** The server speaks the Solana TPU QUIC protocol: each transaction is the raw wire-format bytes (at most 1,232 bytes) written to one unidirectional stream.
-* **Your API key is in the client certificate.** You present a self-signed TLS client certificate whose subject Common Name (CN) is your Alchemy API key. It's the same key you use over HTTPS.
-* **Sends are fire-and-forget.** The server doesn't reply on the stream. To confirm a transaction landed, check its signature over HTTPS (see [Confirm the transaction landed](#confirm-the-transaction-landed)).
+The tip must go to one of these accounts:
 
-## Connection requirements
+```text
+ALCHjXRkKQzuK9B4b74P77SjJvazSZ5BtZ6hhG2AivXN
+ALCHEkSjH1qW42KAeBfYcSiBTmLSjiMBfKBb4dXGefYQ
+ALCHF5f55DkPKs2z4Jan1DaJ4RdqcCy3VkKeLjtupT9X
+ALCHJ72xuzeEfHZSoNJtziZ1VtWaCnBKZx9WSUaS3FFR
+ALCHLLbapcGz1hcHs2uT4qmcKgi5cR911JUXnsxegAG
+ALCHMF1DNcMdHyAGEWfusWWxWiF83oP3C9BKDxJaUQz
+ALCHb6NiXwbGYBxxX11VCDtBdxe6d3ENoZ6rkGXW1vo7
+ALCHdEG1tahok2xA18rWKLmQYygkQdVxdEmggLiBnt5r
+ALCHhb8AnYNQboCeSmpiRQL2vJQDReUtrR1a2CyXsGqU
+ALCHocAf2rF7THMg8EqznuBiRxVQ2jbxBJ9YeYMM3NUn
+```
 
-| Setting | Value |
+The minimum tip and your TPS limit are on the FastSend page of your app in the [Alchemy Dashboard](https://dashboard.alchemy.com/). The TPS limit is for your API key, across HTTP and QUIC together.
+
+## Endpoints
+
+Connect to the region closest to your servers. All endpoints are on Solana mainnet.
+
+{/* TODO(DOCS-233): add the other regions and the HTTP endpoints from the source endpoint table. */}
+
+| Region | QUIC endpoint |
 | --- | --- |
-| Address | `<host>:<port>` (TODO) |
-| ALPN | `fastsend-tpu`. The standard `solana-tpu` is also accepted, and you can offer both. Any other value, or no ALPN, is refused during the handshake. |
-| Client certificate | Required. Self-signed, subject CN set to your API key (1 to 128 visible ASCII characters). Any key type works (for example P-256 or Ed25519), but your client must hold the private key because the server checks the handshake signature. |
-| Server certificate | Self-signed (P-256, for `localhost`) and regenerated every time the service restarts. Skip server certificate verification, as Solana TPU clients already do. Pinning the certificate won't work. |
-| Server name | Any value works in the connect call. |
-| Connections | Up to 8 per IP address and 10 per API key. |
-| Rate limit | Your key's TPS limit, shown in the Alchemy Dashboard, covers your HTTPS and QUIC sends combined. |
+| Frankfurt | `solana-mainnet-fra.fastsend.alchemy.com:8009` |
 
-## Tip accounts
+## Connect
 
-To tip, add a SOL transfer to one of these accounts as an instruction in your transaction before you sign it. Pick one at random for each transaction so your transactions don't all write to the same account.
+Set these four things when you open the connection.
 
-* `ALCHjXRkKQzuK9B4b74P77SjJvazSZ5BtZ6hhG2AivXN`
-* `ALCHEkSjH1qW42KAeBfYcSiBTmLSjiMBfKBb4dXGefYQ`
-* `ALCHF5f55DkPKs2z4Jan1DaJ4RdqcCy3VkKeLjtupT9X`
-* `ALCHJ72xuzeEfHZSoNJtziZ1VtWaCnBKZx9WSUaS3FFR`
-* `ALCHLLbapcGz1hcHs2uT4qmcKgi5cR911JUXnsxegAG`
-* `ALCHMF1DNcMdHyAGEWfusWWxWiF83oP3C9BKDxJaUQz`
-* `ALCHb6NiXwbGYBxxX11VCDtBdxe6d3ENoZ6rkGXW1vo7`
-* `ALCHdEG1tahok2xA18rWKLmQYygkQdVxdEmggLiBnt5r`
-* `ALCHhb8AnYNQboCeSmpiRQL2vJQDReUtrR1a2CyXsGqU`
-* `ALCHocAf2rF7THMg8EqznuBiRxVQ2jbxBJ9YeYMM3NUn`
+### 1. ALPN
 
-## Prerequisites
+Set the ALPN protocol to `fastsend-tpu`. The server also accepts the standard `solana-tpu`. You can offer both.
 
-* An Alchemy API key for a team that's enabled for the QUIC beta
-* A recent stable [Rust toolchain](https://www.rust-lang.org/tools/install)
-* A signed Solana transaction, base64-encoded in wire format
+If you send any other ALPN, or no ALPN, the server refuses the handshake.
+
+### 2. Client certificate with your API key
+
+Your client must send a self-signed TLS client certificate:
+
+* Put your API key in the certificate's subject common name (CN). The key is 1 to 128 visible ASCII characters.
+* Any key type works, for example P-256 or Ed25519.
+* Your client must hold the certificate's private key. The server checks the handshake signature.
+
+If you send no certificate, the server refuses the handshake.
+
+### 3. Server certificate
+
+The server uses a self-signed certificate that changes every time the service restarts. Your client must skip the server certificate check. Solana TPU clients do this already. Don't pin the certificate, because it changes.
+
+### 4. Server name
+
+Any server name works in your connect call.
 
 ## Send a transaction
 
-<Steps>
-<Step title="Create the project">
+1. Serialize the signed transaction to its wire format, for example with `bincode`.
+2. Open a unidirectional stream on the connection.
+3. Write the transaction bytes to the stream, then finish the stream.
 
-Create a new Rust project:
+Send one transaction for each stream. Write only the transaction bytes, with no length, prefix, or framing. The server doesn't accept bidirectional streams, and it doesn't send a response.
+
+The server drops a transaction with no error if it's malformed, larger than 1,232 bytes, a v1 message, or has a tip below the minimum. Only legacy and v0 transactions are accepted.
+
+To find out if a transaction landed, take its signature from the signed transaction. Then check it with [`getSignatureStatuses`](/docs/chains/solana/solana-api-endpoints/get-signature-statuses) on any Solana RPC endpoint:
 
 ```bash
-cargo new alchemy-quic-send
-cd alchemy-quic-send
+curl https://solana-mainnet.g.alchemy.com/v2/{apiKey} \
+  -X POST \
+  -H "Content-Type: application/json" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "getSignatureStatuses",
+    "params": [["<transaction signature>"]]
+  }'
 ```
 
-Replace `Cargo.toml` with:
+## Limits
+
+| Limit | Value |
+| --- | --- |
+| TPS | Per API key, across HTTP and QUIC together. See the FastSend page of your app in the Alchemy Dashboard. |
+| Minimum tip | See the FastSend page of your app in the Alchemy Dashboard. |
+| Transaction size | 1,232 bytes |
+| Transaction versions | Legacy and v0 |
+| Connections | 10 per API key, 8 per IP address |
+| Idle timeout | 30 seconds |
+
+## Keep the connection open
+
+Opening a connection takes time, so open one and use it for all your transactions:
+
+* Send keep-alive pings more often than every 30 seconds, for example every 25 seconds. The server closes a connection after 30 seconds with no traffic, and it doesn't send keep-alives itself.
+* Reconnect automatically when the connection closes. Close code `0` means the server is shutting down.
+* Use no more than 10 connections for each API key, and no more than 8 from each IP address.
+
+## Existing Solana clients
+
+`solana-tpu-client` and `solana-quic-client` don't work without changes. They make their certificate from a Solana keypair, and that certificate has no common name, so it doesn't carry your API key. The server accepts the handshake, then closes the connection at once with code `1`.
+
+To use these clients, give them your own certificate with your API key as the common name. You can make one with the Rust `rcgen` crate, as the example below does.
+
+If your client already sends an API key in the certificate common name for another service, change only the ALPN, the address, and the key.
+
+## Example in Rust
+
+This example connects to Frankfurt and sends one transaction. It reads your API key from the `ALCHEMY_API_KEY` environment variable, and a serialized signed transaction from `transaction.bin`.
 
 ```toml title="Cargo.toml"
-[package]
-name = "alchemy-quic-send"
-version = "0.1.0"
-edition = "2021"
-
 [dependencies]
 anyhow = "1"
-base64 = "0.22"
-quinn = { version = "0.11", default-features = false, features = ["rustls-aws-lc-rs", "runtime-tokio"] }
+quinn = "0.11"
 rcgen = "0.13"
-rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std"] }
-tokio = { version = "1", features = ["macros", "net", "rt-multi-thread"] }
+rustls = "0.23"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "time"] }
 ```
 
-</Step>
-<Step title="Add the client">
-
-Replace `src/main.rs` with the code below. It does three things:
-
-* Generates a P-256 key pair with `rcgen` and a self-signed certificate whose Common Name is your API key
-* Offers the `fastsend-tpu` ALPN and skips server certificate verification, while still checking the server's handshake signature
-* Writes the transaction to one unidirectional stream and reports any close or stop code the server sends
-
 ```rust title="src/main.rs"
-use std::{env, sync::Arc, time::Duration};
+use std::{net::ToSocketAddrs, sync::Arc, time::Duration};
 
-use anyhow::{bail, Context, Result};
-use base64::{engine::general_purpose::STANDARD, Engine};
-use quinn::{
-    crypto::rustls::QuicClientConfig, ClientConfig, ConnectionError, Endpoint, TransportConfig,
-    VarInt, WriteError,
-};
+use anyhow::{anyhow, Context, Result};
+use quinn::{crypto::rustls::QuicClientConfig, ClientConfig, Endpoint, IdleTimeout, TransportConfig};
 use rcgen::{CertificateParams, DnType, KeyPair};
 use rustls::{
     client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
-    crypto::{aws_lc_rs, verify_tls12_signature, verify_tls13_signature, CryptoProvider},
+    crypto::{aws_lc_rs, verify_tls12_signature, verify_tls13_signature},
     pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName, UnixTime},
     DigitallySignedStruct, SignatureScheme,
 };
 
-/// Solana's maximum transaction size in bytes.
-const MAX_TX_SIZE: usize = 1232;
+const ENDPOINT: &str = "solana-mainnet-fra.fastsend.alchemy.com:8009";
+const ALPN: &[u8] = b"fastsend-tpu";
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let api_key = env::var("ALCHEMY_API_KEY").context("set ALCHEMY_API_KEY")?;
-    let addr = env::var("ALCHEMY_QUIC_ADDR").context("set ALCHEMY_QUIC_ADDR to host:port")?;
-    let server = tokio::net::lookup_host(&addr)
-        .await?
+    let api_key = std::env::var("ALCHEMY_API_KEY").context("set ALCHEMY_API_KEY")?;
+
+    // A signed transaction, serialized to its wire format with bincode.
+    // Replace this with your own transaction bytes.
+    let tx_bytes: Vec<u8> = std::fs::read("transaction.bin").context("read transaction.bin")?;
+
+    let endpoint = make_endpoint(&api_key)?;
+    let address = ENDPOINT
+        .to_socket_addrs()?
         .next()
-        .with_context(|| format!("could not resolve {addr}"))?;
-    let tx_bytes = STANDARD
-        .decode(env::var("SIGNED_TX_BASE64").context("set SIGNED_TX_BASE64")?)
-        .context("SIGNED_TX_BASE64 is not valid base64")?;
-    if tx_bytes.len() > MAX_TX_SIZE {
-        bail!(
-            "transaction is {} bytes, max is {MAX_TX_SIZE}",
-            tx_bytes.len()
-        );
-    }
+        .ok_or_else(|| anyhow!("could not resolve {ENDPOINT}"))?;
 
-    let endpoint = client_endpoint(&api_key)?;
+    // Any server name works, because the server certificate is not verified.
+    let connection = endpoint.connect(address, "fastsend")?.await?;
 
-    // The server name is not checked, so any value works here.
-    let connection = endpoint
-        .connect(server, "localhost")?
-        .await
-        .context("QUIC handshake failed, see the troubleshooting table")?;
-
-    // One transaction per unidirectional stream.
-    let mut stream = connection.open_uni().await.map_err(describe_close)?;
-    match stream.write_all(&tx_bytes).await {
-        Ok(()) => {}
-        Err(WriteError::Stopped(code)) => {
-            bail!("stream stopped by server: {}", describe_stop(code))
-        }
-        Err(WriteError::ConnectionLost(err)) => return Err(describe_close(err)),
-        Err(err) => return Err(err.into()),
-    }
+    // One transaction per unidirectional stream. There is no response.
+    let mut stream = connection.open_uni().await?;
+    stream.write_all(&tx_bytes).await?;
     stream.finish()?;
-    // Wait until the server has received the whole stream.
-    match stream.stopped().await {
-        Ok(None) => {}
-        Ok(Some(code)) => bail!("stream stopped by server: {}", describe_stop(code)),
-        Err(err) => bail!("stream failed: {err}"),
-    }
-    // The server checks your key after the handshake, so a refusal can
-    // arrive after the write succeeds. A long-running sender should watch
-    // connection.closed() in a background task instead of this short wait.
-    if let Ok(err) = tokio::time::timeout(Duration::from_millis(500), connection.closed()).await {
-        return Err(describe_close(err));
-    }
-    println!("Transaction sent ({} bytes)", tx_bytes.len());
 
-    connection.close(VarInt::from_u32(0), b"done");
+    // Give the server time to read the stream before you close the connection.
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    connection.close(0u32.into(), b"done");
     endpoint.wait_idle().await;
     Ok(())
 }
 
-/// Builds a QUIC client that presents a self-signed certificate whose
-/// subject Common Name is your Alchemy API key.
-fn client_endpoint(api_key: &str) -> Result<Endpoint> {
-    let key_pair = KeyPair::generate()?; // P-256
-    let mut params = CertificateParams::new(Vec::<String>::new())?;
+fn make_endpoint(api_key: &str) -> Result<Endpoint> {
+    // Self-signed client certificate with the API key as its common name.
+    let key_pair = KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256)?;
+    let mut params = CertificateParams::new(vec![])?;
     params.distinguished_name.push(DnType::CommonName, api_key);
     let cert = params.self_signed(&key_pair)?;
+    let cert_der = CertificateDer::from(cert.der().to_vec());
+    let key_der = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key_pair.serialize_der()));
 
     let provider = Arc::new(aws_lc_rs::default_provider());
-    let mut tls = rustls::ClientConfig::builder_with_provider(provider.clone())
+    let mut crypto = rustls::ClientConfig::builder_with_provider(provider.clone())
         .with_protocol_versions(&[&rustls::version::TLS13])?
         .dangerous()
         .with_custom_certificate_verifier(Arc::new(SkipServerVerification(provider)))
-        .with_client_auth_cert(
-            vec![cert.der().clone()],
-            PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key_pair.serialize_der())),
-        )?;
-    tls.alpn_protocols = vec![b"fastsend-tpu".to_vec()];
+        .with_client_auth_cert(vec![cert_der], key_der)?;
+    crypto.alpn_protocols = vec![ALPN.to_vec()];
 
+    // The server closes idle connections. Send keep-alives to hold one open.
     let mut transport = TransportConfig::default();
-    transport.keep_alive_interval(Some(Duration::from_secs(5)));
+    transport.max_idle_timeout(Some(IdleTimeout::try_from(Duration::from_secs(30))?));
+    transport.keep_alive_interval(Some(Duration::from_secs(25)));
 
-    let mut config = ClientConfig::new(Arc::new(QuicClientConfig::try_from(tls)?));
-    config.transport_config(Arc::new(transport));
+    let mut client_config = ClientConfig::new(Arc::new(QuicClientConfig::try_from(crypto)?));
+    client_config.transport_config(Arc::new(transport));
 
     let mut endpoint = Endpoint::client("0.0.0.0:0".parse()?)?;
-    endpoint.set_default_client_config(config);
+    endpoint.set_default_client_config(client_config);
     Ok(endpoint)
 }
 
-fn describe_close(err: ConnectionError) -> anyhow::Error {
-    if let ConnectionError::ApplicationClosed(close) = &err {
-        let reason = match close.error_code.into_inner() {
-            0 => "server shutting down, reconnect",
-            1 => "key refused, check the certificate Common Name",
-            2 => "too many connections, close unused connections",
-            3 => "key rate-limited or over its monthly cap",
-            4 => "key check failed, retry",
-            _ => "unknown close code",
-        };
-        return anyhow::anyhow!("connection closed ({}): {reason}", close.error_code);
-    }
-    err.into()
-}
-
-fn describe_stop(code: VarInt) -> String {
-    let reason = match code.into_inner() {
-        1 => "team not enabled for the beta",
-        2 => "key is over its TPS limit",
-        _ => "unknown stop code",
-    };
-    format!("{code} ({reason})")
-}
-
-/// The server uses a self-signed certificate that changes on every restart,
-/// so skip certificate verification but still check handshake signatures.
+/// The FastSend server uses a self-signed certificate that changes on every restart,
+/// so the client skips the certificate check but still verifies handshake signatures.
 #[derive(Debug)]
-struct SkipServerVerification(Arc<CryptoProvider>);
+struct SkipServerVerification(Arc<rustls::crypto::CryptoProvider>);
 
 impl ServerCertVerifier for SkipServerVerification {
     fn verify_server_cert(
@@ -244,12 +234,7 @@ impl ServerCertVerifier for SkipServerVerification {
         cert: &CertificateDer<'_>,
         dss: &DigitallySignedStruct,
     ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        verify_tls12_signature(
-            message,
-            cert,
-            dss,
-            &self.0.signature_verification_algorithms,
-        )
+        verify_tls12_signature(message, cert, dss, &self.0.signature_verification_algorithms)
     }
 
     fn verify_tls13_signature(
@@ -258,12 +243,7 @@ impl ServerCertVerifier for SkipServerVerification {
         cert: &CertificateDer<'_>,
         dss: &DigitallySignedStruct,
     ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        verify_tls13_signature(
-            message,
-            cert,
-            dss,
-            &self.0.signature_verification_algorithms,
-        )
+        verify_tls13_signature(message, cert, dss, &self.0.signature_verification_algorithms)
     }
 
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
@@ -272,93 +252,47 @@ impl ServerCertVerifier for SkipServerVerification {
 }
 ```
 
-</Step>
-<Step title="Get your transaction bytes">
-
-The client expects a signed transaction in Solana's wire format, base64-encoded.
-
-* With `@solana/kit`, call `getBase64EncodedWireTransaction(signedTransaction)`.
-* With the Rust `solana-sdk`, serialize the signed `VersionedTransaction` with `bincode::serialize`, then base64-encode the bytes.
-
-Make sure the transaction uses a recent blockhash. You can get one with [`getLatestBlockhash`](/docs/chains/solana/solana-api-endpoints/get-latest-blockhash).
-</Step>
-<Step title="Run it">
-
-Set your API key, the server address, and the transaction, then run the client:
+Run it with your API key:
 
 ```bash
 export ALCHEMY_API_KEY="{apiKey}"
-export ALCHEMY_QUIC_ADDR="<host>:<port>"
-export SIGNED_TX_BASE64="<base64 wire transaction>"
 cargo run
 ```
 
-On success, you'll see:
-
-```text
-Transaction sent (215 bytes)
-```
-
-</Step>
-</Steps>
-
-A successful write means the server received the bytes, not that the transaction landed. Keep the connection open and reuse it for every transaction instead of reconnecting per send.
-
-## Confirm the transaction landed
-
-QUIC sends don't return a result, so check the transaction's signature (the first signature in the transaction) over HTTPS with [`getSignatureStatuses`](/docs/chains/solana/solana-api-endpoints/get-signature-statuses):
-
-```bash
-curl https://solana-mainnet.g.alchemy.com/v2/{apiKey} \
-  -X POST \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "id": 1,
-    "method": "getSignatureStatuses",
-    "params": [["<transaction signature>"], { "searchTransactionHistory": false }]
-  }'
-```
-
-A `null` entry means the cluster hasn't seen the transaction yet. Poll until `confirmationStatus` is `confirmed` or `finalized`, or until the blockhash expires.
-
-## Use an existing QUIC client
-
-* **`solana-tpu-client` and `solana-quic-client` don't work as they are.** They build their certificate from a Solana keypair with no Common Name, so it carries no API key. They get through the handshake, then the server closes the connection with code `1`. Supply your own certificate with the Common Name set to your API key, as in the example above.
-* **Clients that already put an API key in the certificate Common Name** (for example, clients built for Astralane) only need a different ALPN, server address, and API key.
+For real traffic, keep the endpoint and the connection, and send all your transactions on that connection. Don't open a new connection for each transaction.
 
 ## Troubleshooting
 
-### Handshake failures
+### The handshake fails
 
-| Symptom | Cause | Fix |
-| --- | --- | --- |
-| Handshake fails with TLS alert `no_application_protocol` (120), reported by QUIC as crypto error `0x178`. Rust clients show a generic "crypto error" or "peer doesn't support any known protocol". | The client offered an ALPN other than `fastsend-tpu` or `solana-tpu`, or no ALPN at all. | Set the ALPN to `fastsend-tpu`. |
-| Handshake fails and the client sent no certificate. | A client certificate is required. | Present a self-signed certificate with your API key as the Common Name. |
-| Handshake fails with a server certificate error, such as an unknown issuer or a name mismatch. | The client is verifying or pinning the server certificate, which is self-signed and changes on every restart. | Skip server certificate verification. Don't pin the certificate. |
+The connection is never opened. Rust clients often show a general "crypto error" or "peer doesn't support any known protocol".
 
-### Connection close codes
+| Cause | Fix |
+| --- | --- |
+| The client offered an ALPN other than `fastsend-tpu` or `solana-tpu`, or no ALPN. The server sends TLS alert `no_application_protocol` (120), which QUIC reports as crypto error `0x178`. | Set the ALPN to `fastsend-tpu`. |
+| The client sent no certificate. | Send a self-signed certificate with your API key as the common name. |
+| The client checks or pins the server certificate. | Skip the server certificate check. Don't pin the certificate. |
 
-The server closes the connection with one of these application codes after the handshake:
+### The connection closes after the handshake
+
+The server closes the connection with an application error code.
 
 | Code | Meaning | What to do |
 | --- | --- | --- |
-| `0` | Server shutting down | Reconnect. |
-| `1` | Key refused: unknown key, or a certificate with no key | Check the certificate's Common Name. |
-| `2` | Too many connections: more than 8 per IP or 10 per key | Close unused connections. |
-| `3` | Key rate-limited or over its monthly cap | Wait, or raise the limit. |
-| `4` | The key check itself failed at connect | Retry. |
+| `0` | The server is shutting down. | Reconnect. |
+| `1` | Key refused: unknown key, or a certificate with no key in the common name. | Check the certificate's common name. |
+| `2` | Too many connections: more than 10 for the API key or 8 from the IP address. | Close unused connections. |
+| `3` | The key is rate-limited or over its monthly cap. | Wait, or raise the limit. |
+| `4` | The key check failed when you connected. | Retry. |
 
-### Stream stop codes
+### A stream is stopped
 
-The server can stop a single stream with `STOP_SENDING`. The connection stays open.
+The server can stop one stream (`STOP_SENDING`) and keep the connection open. That transaction isn't sent.
 
 | Code | Meaning |
 | --- | --- |
-| `1` | Your team isn't enabled for the beta. |
-| `2` | Your key is over its TPS limit. The limit covers HTTPS and QUIC sends combined. |
-
-A stop code can arrive after your write has already completed, so your client may not see it for a small transaction. If transactions aren't landing, check your landing rate with `getSignatureStatuses` and your usage in the Alchemy Dashboard.
+| `1` | Your team isn't in the FastSend beta. |
+| `2` | Your API key is over its TPS limit. |
 
 ## Related
 
