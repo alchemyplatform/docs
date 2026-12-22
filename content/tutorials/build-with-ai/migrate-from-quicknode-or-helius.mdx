@@ -77,7 +77,8 @@ Alchemy uses one API key for every network, with the network in the hostname. Se
 | QuickNode EVM: `https://{name}.quiknode.pro/{token}` or `https://{name}.{network}.quiknode.pro/{token}` | `https://{network}.g.alchemy.com/v2/{apiKey}`, such as `eth-mainnet` or `base-mainnet` |
 | QuickNode Solana: `https://{name}.solana-mainnet.quiknode.pro/{token}` | `https://solana-mainnet.g.alchemy.com/v2/{apiKey}` |
 | Helius: `https://mainnet.helius-rpc.com/?api-key={key}` | `https://solana-mainnet.g.alchemy.com/v2/{apiKey}` |
-| WebSocket: `wss://` on either provider | `wss://{network}.g.alchemy.com/v2/{apiKey}` |
+| EVM WebSocket: `wss://` on QuickNode | `wss://{network}.g.alchemy.com/v2/{apiKey}` |
+| Solana WebSocket: `wss://` on either provider | `wss://solana-mainnet.streaming.alchemy.com/v2/{apiKey}` |
 | gRPC: Helius LaserStream or QuickNode Yellowstone | `https://solana-mainnet.streaming.alchemy.com`, with your API key in the `X-Token` header |
 
 To keep the key out of URLs, send it in an [`Authorization: Bearer` header](/docs/how-to-use-api-keys-in-http-headers). To replace domain and IP restrictions, use [app allowlists](/docs/how-to-add-allowlists-to-your-apps-for-enhanced-security). `update_allowlist` replaces the whole list for each type, so pass every entry in one call.
@@ -87,8 +88,8 @@ To keep the key out of URLs, send it in an [`Authorization: Bearer` header](/doc
 | Helius | Alchemy | What changes |
 | --- | --- | --- |
 | DAS methods such as `getAsset`, `getAssetsByOwner`, and `searchAssets` | [Same name with `_v2`](/docs/reference/alchemy-das-apis-for-solana-v2) | Responses add `last_indexed_slot`. `getAssetBatch`, `getAssetProofBatch`, and `getSignaturesForAsset` exist only with the suffix |
-| `getPriorityFeeEstimate` | [`getPriorityFeeEstimate`](/docs/chains/solana/solana-api-endpoints/get-priority-fee-estimate) | Level names are case-sensitive: `Min`, `Low`, `Medium`, `High`, `VeryHigh`, `UnsafeMax` |
-| `getTransactionsForAddress` | [`getTransactionsForAddress`](/docs/chains/solana/solana-api-endpoints/get-transactions-for-address) | Endpoint only |
+| `getPriorityFeeEstimate` | [`getPriorityFeeEstimate`](/docs/chains/solana/solana-api-endpoints/get-priority-fee-estimate) | Read the fee from `result.priorityFee` instead of `result.priorityFeeEstimate`. Level names are case-sensitive: `Min`, `Low`, `Medium`, `High`, `VeryHigh`, `UnsafeMax` |
+| `getTransactionsForAddress` | [`getTransactionsForAddress`](/docs/chains/solana/solana-api-endpoints/get-transactions-for-address) | Keep `limit` at 100 or less when `transactionDetails` is `full`. The `tokenAccounts` and `tokenTransfer` filters aren't available and are ignored without an error, so query each token account separately and deduplicate by signature |
 | `getProgramAccountsV2`, `getTokenAccountsByOwnerV2` | [Same methods](/docs/chains/solana/solana-api-endpoints/get-program-accounts-v-2) | Endpoint only |
 | `getTransfersByAddress` | [`getTransactionsForAddress`](/docs/chains/solana/solana-api-endpoints/get-transactions-for-address) | Returns transactions, not parsed transfers. See [features without a direct equivalent](#features-without-a-direct-equivalent) |
 | `getHistoricalAccountInfo` | [`getAccountInfo` with `slot`](/docs/solana/account-archive) | Uses Account Archive |
@@ -119,7 +120,7 @@ For example, a DAS request keeps its parameters and gains a suffix:
 | `qn_getTransactionsByAddress` | [`alchemy_getAssetTransfers`](/docs/data/transfers-api/transfers-endpoints/alchemy-get-asset-transfers) | Also set `excludeZeroValue` to `false`, or approvals and other zero-value calls are left out. Failed transactions aren't returned |
 | `qn_getTransfersByNFT` | [`alchemy_getAssetTransfers`](/docs/data/transfers-api/transfers-endpoints/alchemy-get-asset-transfers) | Pass `contractAddresses` with the `erc721` and `erc1155` categories, then filter by token ID |
 | `qn_getBlockWithReceipts`, `qn_getReceipts` | [`alchemy_getTransactionReceipts`](/docs/data/utility-apis/transactions-receipts-endpoints/alchemy-get-transaction-receipts) | Fetch the block separately with `eth_getBlockByNumber` |
-| `qn_estimatePriorityFees` | [`getPriorityFeeEstimate`](/docs/chains/solana/solana-api-endpoints/get-priority-fee-estimate) | Pass `accountKeys` or a serialized `transaction`. Level names are case-sensitive |
+| `qn_estimatePriorityFees` | [`getPriorityFeeEstimate`](/docs/chains/solana/solana-api-endpoints/get-priority-fee-estimate) | Pass `accountKeys` or a serialized `transaction`, and read the fee from `result.priorityFee`. Level names are case-sensitive |
 | Metaplex DAS add-on | [Solana DAS API](/docs/reference/alchemy-das-apis-for-solana) | The v1 method names match |
 | Lil' JIT add-on | [Jito bundles](/docs/chains/solana/solana-jito-bundles-and-transactions) | Mainnet only, up to 5 transactions per bundle |
 
@@ -137,8 +138,12 @@ For example, a DAS request keeps its parameters and gains a suffix:
 
 Plan code changes for these before you switch:
 
-* **Helius Enhanced Transactions:** call `getTransaction` with `jsonParsed` encoding, and decode program-specific events with the program's IDL
-* **Helius `getTransfersByAddress`:** request full transactions from `getTransactionsForAddress` with `jsonParsed` encoding, and read each transfer from the instructions and `innerInstructions`. Balance changes alone merge several transfers in one transaction, and token balances leave out native SOL
+* **Helius Enhanced Transactions:** call `getTransaction` with `jsonParsed` encoding and `maxSupportedTransactionVersion` set to `1`, and decode program-specific events with the program's IDL
+* **Helius `getTransfersByAddress`:** rebuild the transfers from `getTransactionsForAddress`:
+  * Query the wallet and each of its token accounts, then deduplicate by signature. `getTokenAccountsByOwner` lists open token accounts only
+  * Set `transactionDetails` to `full`, `encoding` to `jsonParsed`, `maxSupportedTransactionVersion` to `1`, and `filters.status` to `succeeded`. Failed transactions are included by default, and a lower version returns an error when the results include version 1 transactions
+  * Follow `paginationToken` until it's null
+  * Read each transfer from the instructions and `innerInstructions`. Balance changes alone merge several transfers in one transaction, and token balances leave out native SOL
 * **Failed transactions from `qn_getTransactionsByAddress`:** track them from the receipts of transactions your app sends
 * **QuickNode Functions and Key-Value Store:** move the logic and data into your own backend
 * **QuickNode IPFS:** keep your current pinning service
