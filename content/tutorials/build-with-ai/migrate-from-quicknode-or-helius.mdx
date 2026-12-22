@@ -1,0 +1,157 @@
+---
+title: Migrate from QuickNode or Helius
+description: Move an existing project from QuickNode or Helius to Alchemy with a coding agent and the Alchemy MCP Server, using method, webhook, and gRPC mappings.
+subtitle: Move an existing project to Alchemy with a coding agent and the Alchemy MCP Server
+slug: docs/migrate-from-quicknode-or-helius
+---
+
+Use a coding agent connected to the [Alchemy MCP Server](/docs/alchemy-mcp-server) to move an existing project from QuickNode or Helius to Alchemy. Standard Ethereum and Solana JSON-RPC calls only need a new endpoint. Provider-specific methods, webhooks, and SDKs need code changes, and the tables on this page map each one.
+
+## Before you begin
+
+You need:
+
+* A project in git, and Claude Code, Cursor, or Codex
+* An [Alchemy account](https://dashboard.alchemy.com/signup). Solana DAS, Account Archive, Jito bundles, and Yellowstone gRPC need an Alchemy [Pay As You Go or Enterprise plan](/docs/reference/pricing-plans)
+* The settings that live only in your current provider's dashboard, such as webhook addresses and allowed domains and IPs. Your agent can't find these in the code
+
+## Migrate with a coding agent
+
+<Steps>
+  <Step title="Connect your agent to Alchemy">
+    Install the [Alchemy CLI](/docs/alchemy-cli) and run `alchemy init` in your project. It signs you in, then adds the MCP Server and [Agent Skills](/docs/alchemy-agent-skills) to your agent.
+
+```bash
+npm i -g @alchemy/cli@latest
+alchemy init
+```
+
+    To check the connection, ask your agent to `List my Alchemy apps`. It calls the `list_apps` tool and shows the apps on your account.
+  </Step>
+  <Step title="Run the migration prompt">
+    Paste this prompt into your agent from the project root. Replace the placeholders in angle brackets first. The agent stops for your approval before each change.
+
+```text
+Migrate this project from QuickNode or Helius to Alchemy using the Alchemy MCP server. Read https://www.alchemy.com/docs/migrate-from-quicknode-or-helius.md first and use its mapping tables. Work through these stages in order, and stop for my approval before every change:
+1. Inventory: find everything that depends on QuickNode or Helius (endpoints, env vars, SDKs, provider-specific methods, webhooks and stream clients, CI config). Show a table with file paths and the Alchemy equivalent, and flag anything with no equivalent or that needs a paid plan.
+2. App: create an Alchemy app called migrated-from-qn-<app-name> (use migrated-from-helius- if this project used Helius) with the networks you found, and add the domains and IPs I paste to its allowlist. I'll copy the API key into my environment myself.
+3. Code: on a new branch, read each endpoint from an environment variable, fail fast if it's missing, and run the tests.
+4. Webhooks: recreate each webhook on Alchemy pointed at <staging-receiver-url>, then update the receiver to parse Alchemy's payload and verify the X-Alchemy-Signature header.
+5. Parity: once I've set OLD_RPC_URL and ALCHEMY_RPC_URL in my shell, write and run a script that sends the same reads to both, and report every difference.
+Never write an API key or webhook signing key into a file. Finish with a summary of the changed files, the environment variables to set, and any open gaps.
+```
+
+  </Step>
+  <Step title="Add your API key">
+    The MCP Server returns the new app's API key masked, with a link to the app in the Alchemy Dashboard. Copy the key into your environment yourself so it never enters the chat. One key covers every network enabled on the app.
+  </Step>
+  <Step title="Review the code changes">
+    Review the branch against the [Helius](#helius-methods) and [QuickNode](#quicknode-methods) tables. Check that a missing endpoint variable throws an error. In `viem`, `http(undefined)` falls back to the chain's public RPC, which hides the mistake.
+  </Step>
+  <Step title="Run old and new webhooks side by side">
+    Keep both providers delivering for a day or two, and deduplicate on the transaction hash or signature. When the events agree, point the Alchemy webhook at production and pause the old one.
+  </Step>
+  <Step title="Compare responses">
+    Set `OLD_RPC_URL` and `ALCHEMY_RPC_URL` in your shell for one network at a time, and let the agent compare every method your project calls. This check compares Solana signature history for one address:
+
+```bash
+BODY='{"jsonrpc":"2.0","id":1,"method":"getSignaturesForAddress","params":["YOUR_ADDRESS",{"limit":100}]}'
+
+call() {
+  curl -sf "$1" -H 'content-type: application/json' -d "$BODY" | jq -e '[.result[].signature]'
+}
+
+old=$(call "$OLD_RPC_URL") && new=$(call "$ALCHEMY_RPC_URL") && diff <(echo "$old") <(echo "$new") && echo "match" || echo "no match"
+```
+
+    It prints `match` when both providers return the same signatures. The latest slot or block and fee estimates can differ between providers at any moment, so compare those by range instead of exact value.
+  </Step>
+</Steps>
+
+## Endpoints and authentication
+
+Alchemy uses one API key for every network, with the network in the hostname. See [supported chains](/docs/reference/node-supported-chains) for network names.
+
+| Current endpoint | Alchemy endpoint |
+| --- | --- |
+| QuickNode EVM: `https://{name}.quiknode.pro/{token}` or `https://{name}.{network}.quiknode.pro/{token}` | `https://{network}.g.alchemy.com/v2/{apiKey}`, such as `eth-mainnet` or `base-mainnet` |
+| QuickNode Solana: `https://{name}.solana-mainnet.quiknode.pro/{token}` | `https://solana-mainnet.g.alchemy.com/v2/{apiKey}` |
+| Helius: `https://mainnet.helius-rpc.com/?api-key={key}` | `https://solana-mainnet.g.alchemy.com/v2/{apiKey}` |
+| EVM WebSocket: `wss://` on QuickNode | `wss://{network}.g.alchemy.com/v2/{apiKey}` |
+| Solana WebSocket: `wss://` on either provider | `wss://solana-mainnet.streaming.alchemy.com/v2/{apiKey}` |
+| gRPC: Helius LaserStream or QuickNode Yellowstone | `https://solana-mainnet.streaming.alchemy.com`, with your API key in the `X-Token` header |
+
+To keep the key out of URLs, send it in an [`Authorization: Bearer` header](/docs/how-to-use-api-keys-in-http-headers). To replace domain and IP restrictions, use [app allowlists](/docs/how-to-add-allowlists-to-your-apps-for-enhanced-security). `update_allowlist` replaces the whole list for each type, so pass every entry in one call.
+
+## Helius methods
+
+| Helius | Alchemy | What changes |
+| --- | --- | --- |
+| DAS methods such as `getAsset`, `getAssetsByOwner`, and `searchAssets` | [Same name with `_v2`](/docs/reference/alchemy-das-apis-for-solana-v2) | Responses add `last_indexed_slot`. `getAssetBatch`, `getAssetProofBatch`, and `getSignaturesForAsset` exist only with the suffix |
+| `getPriorityFeeEstimate` | [`getPriorityFeeEstimate`](/docs/chains/solana/solana-api-endpoints/get-priority-fee-estimate) | Read the fee from `result.priorityFee` instead of `result.priorityFeeEstimate`. Level names are case-sensitive: `Min`, `Low`, `Medium`, `High`, `VeryHigh`, `UnsafeMax` |
+| `getTransactionsForAddress` | [`getTransactionsForAddress`](/docs/chains/solana/solana-api-endpoints/get-transactions-for-address) | Keep `limit` at 100 or less when `transactionDetails` is `full`. The `tokenAccounts` and `tokenTransfer` filters aren't available and are ignored without an error, so query each token account separately and deduplicate by signature |
+| `getProgramAccountsV2`, `getTokenAccountsByOwnerV2` | [Same methods](/docs/chains/solana/solana-api-endpoints/get-program-accounts-v-2) | Endpoint only |
+| `getTransfersByAddress` | [`getTransactionsForAddress`](/docs/chains/solana/solana-api-endpoints/get-transactions-for-address) | Returns transactions, not parsed transfers. See [features without a direct equivalent](#features-without-a-direct-equivalent) |
+| `getHistoricalAccountInfo` | [`getAccountInfo` with `slot`](/docs/solana/account-archive) | Uses Account Archive |
+| `transactionSubscribe` | [Yellowstone gRPC](/docs/reference/yellowstone-grpc-subscribe-transactions) | Subscribe to transactions over gRPC |
+
+For example, a DAS request keeps its parameters and gains a suffix:
+
+```diff
+ {
+   "jsonrpc": "2.0",
+   "id": 1,
+-  "method": "getAssetsByOwner",
++  "method": "getAssetsByOwner_v2",
+   "params": { "ownerAddress": "YOUR_ADDRESS", "page": 1, "limit": 50 }
+ }
+```
+
+## QuickNode methods
+
+| QuickNode | Alchemy | What changes |
+| --- | --- | --- |
+| `qn_getWalletTokenBalance` | [`alchemy_getTokenBalances`](/docs/data/token-api/token-api-endpoints/alchemy-get-token-balances) | Balances are raw hex. Get decimals from `alchemy_getTokenMetadata` |
+| `qn_getTokenMetadataByContractAddress` | [`alchemy_getTokenMetadata`](/docs/data/token-api/token-api-endpoints/alchemy-get-token-metadata) | Returns `name`, `symbol`, `decimals`, and `logo` |
+| `qn_fetchNFTs`, `qn_verifyNFTsOwner` | [`getNFTsForOwner`](/docs/reference/nft-api-endpoints/nft-api-endpoints/nft-ownership-endpoints/get-nf-ts-for-owner-v-3) | REST instead of JSON-RPC. Pass `contractAddresses[]` to check ownership |
+| `qn_fetchNFTsByCollection` | [`getNFTsForContract`](/docs/reference/nft-api-endpoints/nft-api-endpoints/nft-metadata-endpoints/get-nf-ts-for-contract-v-3) | REST instead of JSON-RPC |
+| `qn_fetchNFTCollectionDetails` | [`getContractMetadata`](/docs/reference/nft-api-endpoints/nft-api-endpoints/nft-metadata-endpoints/get-contract-metadata-v-3) | REST instead of JSON-RPC |
+| `qn_getAssetTransfers`, `qn_getWalletTokenTransactions` | [`alchemy_getAssetTransfers`](/docs/data/transfers-api/transfers-endpoints/alchemy-get-asset-transfers) | Query `fromAddress` and `toAddress` separately, then merge |
+| `qn_getTransactionsByAddress` | [`alchemy_getAssetTransfers`](/docs/data/transfers-api/transfers-endpoints/alchemy-get-asset-transfers) | Also set `excludeZeroValue` to `false`, or approvals and other zero-value calls are left out. Failed transactions aren't returned |
+| `qn_getTransfersByNFT` | [`alchemy_getAssetTransfers`](/docs/data/transfers-api/transfers-endpoints/alchemy-get-asset-transfers) | Pass `contractAddresses` with the `erc721` and `erc1155` categories, then filter by token ID |
+| `qn_getBlockWithReceipts`, `qn_getReceipts` | [`alchemy_getTransactionReceipts`](/docs/data/utility-apis/transactions-receipts-endpoints/alchemy-get-transaction-receipts) | Fetch the block separately with `eth_getBlockByNumber` |
+| `qn_estimatePriorityFees` | [`getPriorityFeeEstimate`](/docs/chains/solana/solana-api-endpoints/get-priority-fee-estimate) | Pass `accountKeys` or a serialized `transaction`, and read the fee from `result.priorityFee`. Level names are case-sensitive |
+| Metaplex DAS add-on | [Solana DAS API](/docs/reference/alchemy-das-apis-for-solana) | The v1 method names match |
+| Lil' JIT add-on | [Jito bundles](/docs/chains/solana/solana-jito-bundles-and-transactions) | Mainnet only, up to 5 transactions per bundle |
+
+## Webhooks, streams, and SDKs
+
+| Current feature | Alchemy | What changes |
+| --- | --- | --- |
+| Helius webhooks | [Address Activity webhooks](/docs/reference/webhook-types) | Deliveries contain the transaction without labels such as `SWAP`. Filter and decode in your receiver |
+| QuickNode Webhooks | [Address Activity, NFT Activity, or Custom webhooks](/docs/reference/webhook-types) | Verify `X-Alchemy-Signature`, an HMAC-SHA256 of the raw body |
+| QuickNode Streams | [Webhooks](/docs/reference/webhooks-overview), or [Yellowstone gRPC](/docs/reference/yellowstone-grpc-overview) on Solana | Your receiver writes to S3, Postgres, or Kafka |
+| Helius LaserStream | [Yellowstone gRPC](/docs/reference/yellowstone-grpc-quickstart) | Subscriptions and filters carry over. `from_slot` replays up to 48 hours |
+| `@quicknode/sdk`, `helius-sdk` | `viem`, `@solana/kit`, or plain JSON-RPC | No drop-in package |
+
+## Features without a direct equivalent
+
+Plan code changes for these before you switch:
+
+* **Helius Enhanced Transactions:** call `getTransaction` with `jsonParsed` encoding and `maxSupportedTransactionVersion` set to `1`, and decode program-specific events with the program's IDL
+* **Helius `getTransfersByAddress`:** rebuild the transfers from `getTransactionsForAddress`:
+  * Query the wallet and each of its token accounts, then deduplicate by signature. `getTokenAccountsByOwner` lists open token accounts only
+  * Set `transactionDetails` to `full`, `encoding` to `jsonParsed`, `maxSupportedTransactionVersion` to `1`, and `filters.status` to `succeeded`. Failed transactions are included by default, and a lower version returns an error when the results include version 1 transactions
+  * Follow `paginationToken` until it's null
+  * Read each transfer from the instructions and `innerInstructions`. Balance changes alone merge several transfers in one transaction, and token balances leave out native SOL
+* **Failed transactions from `qn_getTransactionsByAddress`:** track them from the receipts of transactions your app sends
+* **QuickNode Functions and Key-Value Store:** move the logic and data into your own backend
+* **QuickNode IPFS:** keep your current pinning service
+* **`qn_getBlockFromTimestamp`:** search `eth_getBlockByNumber` timestamps
+* **`qn_resolveENS`:** resolve names with an Ethereum client such as `viem`
+
+## Next steps
+
+* Follow the [stage-by-stage migration walkthrough](https://www.alchemy.com/overviews/migrate-from-quicknode-helius-to-alchemy) to run each stage with its own prompt
+* Set up delivery and signature checks with the [webhooks quickstart](/docs/reference/notify-api-quickstart)
+* [Contact us](https://www.alchemy.com/contact-sales) for help with a large migration
