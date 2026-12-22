@@ -90,7 +90,7 @@ To keep the key out of URLs, send it in an [`Authorization: Bearer` header](/doc
 | `getPriorityFeeEstimate` | [`getPriorityFeeEstimate`](/docs/chains/solana/solana-api-endpoints/get-priority-fee-estimate) | Level names are case-sensitive: `Min`, `Low`, `Medium`, `High`, `VeryHigh`, `UnsafeMax` |
 | `getTransactionsForAddress` | [`getTransactionsForAddress`](/docs/chains/solana/solana-api-endpoints/get-transactions-for-address) | Endpoint only |
 | `getProgramAccountsV2`, `getTokenAccountsByOwnerV2` | [Same methods](/docs/chains/solana/solana-api-endpoints/get-program-accounts-v-2) | Endpoint only |
-| `getTransfersByAddress` | [`getTransactionsForAddress`](/docs/chains/solana/solana-api-endpoints/get-transactions-for-address) | Request full transactions and compare `preTokenBalances` with `postTokenBalances` |
+| `getTransfersByAddress` | [`getTransactionsForAddress`](/docs/chains/solana/solana-api-endpoints/get-transactions-for-address) | Returns transactions, not parsed transfers. See [features without a direct equivalent](#features-without-a-direct-equivalent) |
 | `getHistoricalAccountInfo` | [`getAccountInfo` with `slot`](/docs/solana/account-archive) | Uses Account Archive |
 | `transactionSubscribe` | [Yellowstone gRPC](/docs/reference/yellowstone-grpc-subscribe-transactions) | Subscribe to transactions over gRPC |
 
@@ -115,7 +115,8 @@ For example, a DAS request keeps its parameters and gains a suffix:
 | `qn_fetchNFTs`, `qn_verifyNFTsOwner` | [`getNFTsForOwner`](/docs/reference/nft-api-endpoints/nft-api-endpoints/nft-ownership-endpoints/get-nf-ts-for-owner-v-3) | REST instead of JSON-RPC. Pass `contractAddresses[]` to check ownership |
 | `qn_fetchNFTsByCollection` | [`getNFTsForContract`](/docs/reference/nft-api-endpoints/nft-api-endpoints/nft-metadata-endpoints/get-nf-ts-for-contract-v-3) | REST instead of JSON-RPC |
 | `qn_fetchNFTCollectionDetails` | [`getContractMetadata`](/docs/reference/nft-api-endpoints/nft-api-endpoints/nft-metadata-endpoints/get-contract-metadata-v-3) | REST instead of JSON-RPC |
-| `qn_getAssetTransfers`, `qn_getTransactionsByAddress`, `qn_getWalletTokenTransactions` | [`alchemy_getAssetTransfers`](/docs/data/transfers-api/transfers-endpoints/alchemy-get-asset-transfers) | Query `fromAddress` and `toAddress` separately, then merge |
+| `qn_getAssetTransfers`, `qn_getWalletTokenTransactions` | [`alchemy_getAssetTransfers`](/docs/data/transfers-api/transfers-endpoints/alchemy-get-asset-transfers) | Query `fromAddress` and `toAddress` separately, then merge |
+| `qn_getTransactionsByAddress` | [`alchemy_getAssetTransfers`](/docs/data/transfers-api/transfers-endpoints/alchemy-get-asset-transfers) | Also set `excludeZeroValue` to `false`, or approvals and other zero-value calls are left out. Failed transactions aren't returned |
 | `qn_getTransfersByNFT` | [`alchemy_getAssetTransfers`](/docs/data/transfers-api/transfers-endpoints/alchemy-get-asset-transfers) | Pass `contractAddresses` with the `erc721` and `erc1155` categories, then filter by token ID |
 | `qn_getBlockWithReceipts`, `qn_getReceipts` | [`alchemy_getTransactionReceipts`](/docs/data/utility-apis/transactions-receipts-endpoints/alchemy-get-transaction-receipts) | Fetch the block separately with `eth_getBlockByNumber` |
 | `qn_estimatePriorityFees` | [`getPriorityFeeEstimate`](/docs/chains/solana/solana-api-endpoints/get-priority-fee-estimate) | Pass `accountKeys` or a serialized `transaction`. Level names are case-sensitive |
@@ -137,6 +138,8 @@ For example, a DAS request keeps its parameters and gains a suffix:
 Plan code changes for these before you switch:
 
 * **Helius Enhanced Transactions:** call `getTransaction` with `jsonParsed` encoding, and decode program-specific events with the program's IDL
+* **Helius `getTransfersByAddress`:** request full transactions from `getTransactionsForAddress` with `jsonParsed` encoding, and read each transfer from the instructions and `innerInstructions`. Balance changes alone merge several transfers in one transaction, and token balances leave out native SOL
+* **Failed transactions from `qn_getTransactionsByAddress`:** track them from the receipts of transactions your app sends
 * **QuickNode Functions and Key-Value Store:** move the logic and data into your own backend
 * **QuickNode IPFS:** keep your current pinning service
 * **`qn_getBlockFromTimestamp`:** search `eth_getBlockByNumber` timestamps
