@@ -1,0 +1,166 @@
+---
+title: "Token Protection API quickstart"
+description: "Check an ERC-20 token, choose how to display it, and handle pending results and errors."
+---
+
+<Callout intent="info" title="Beta">
+  The Token Protection API is in beta and available on Pay As You Go and Enterprise plans. Coverage, signals and response fields may change during the beta.
+</Callout>
+
+Check USDC on Ethereum and use its classification to decide how your app displays it. You need an Alchemy API key on a Pay As You Go or Enterprise plan.
+
+Use Node.js 18 or later for the TypeScript example. The example includes handling for pending results and retries.
+
+<Steps>
+  <Step title="Get an API key">
+    Follow [Create an Alchemy API key](/docs/create-an-api-key) to create or select an app and copy its key.
+  </Step>
+
+  <Step title="Check a token">
+    Send one contract address and its network. Replace `YOUR_API_KEY` with your key.
+
+    ```bash
+    curl --request POST \
+      --url 'https://api.g.alchemy.com/data/v1/YOUR_API_KEY/tokens/scan' \
+      --header 'Content-Type: application/json' \
+      --data '{"contract":"0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48","network":"eth-mainnet"}'
+    ```
+
+    If the response is `202 Accepted` with `{"data": null}`, the token hasn't been analyzed yet. Wait the number of seconds in the `Retry-After` response header, then send the same request again.
+
+    The TypeScript version waits and retries while the token is pending, and retries temporary HTTP errors. The final step explains that behavior.
+
+    ```typescript
+    interface TokenProtection {
+      contractAddress: string;
+      network: string;
+      name?: string;
+      symbol?: string;
+      decimals?: number;
+      classification: "benign" | "spam" | "scam" | "unknown";
+      signals: string[];
+      confidence: number;
+      scannedAt: string;
+    }
+
+    interface ProtectionResponse {
+      data: TokenProtection;
+    }
+
+    function retryDelayMs(retryAfter: string | null, attempt: number): number {
+      const backoff = 1_000 * 2 ** attempt;
+      if (retryAfter === null) {
+        return backoff;
+      }
+      const seconds = Number(retryAfter);
+      if (Number.isFinite(seconds) && seconds >= 0) {
+        return Math.max(backoff, seconds * 1_000);
+      }
+      const retryAt = Date.parse(retryAfter);
+      return Number.isNaN(retryAt)
+        ? backoff
+        : Math.max(backoff, retryAt - Date.now());
+    }
+
+    const MAX_ATTEMPTS = 4;
+
+    async function getTokenProtection({
+      apiKey,
+      contract,
+      network,
+    }: {
+      apiKey: string;
+      contract: string;
+      network: string;
+    }): Promise<TokenProtection> {
+      const url = `https://api.g.alchemy.com/data/v1/${encodeURIComponent(apiKey)}/tokens/scan`;
+      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+        const response = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contract, network }),
+        });
+        const isLastAttempt = attempt === MAX_ATTEMPTS - 1;
+
+        // fetch treats 202 as ok, so check for a pending result first.
+        if (response.status === 202) {
+          await response.body?.cancel();
+          if (isLastAttempt) {
+            throw new Error("Token is still being analyzed; try again later");
+          }
+        } else if (response.ok) {
+          const body = (await response.json()) as ProtectionResponse;
+          return body.data;
+        } else {
+          const message = await response.text();
+          if (![429, 503].includes(response.status) || isLastAttempt) {
+            throw new Error(`HTTP ${response.status}: ${message}`);
+          }
+        }
+
+        const delay = retryDelayMs(response.headers.get("Retry-After"), attempt);
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
+      throw new Error("Request attempts exhausted");
+    }
+
+    const protection = await getTokenProtection({
+      apiKey: "YOUR_API_KEY",
+      contract: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+      network: "eth-mainnet",
+    });
+    console.log(JSON.stringify({ data: protection }, null, 2));
+    ```
+
+    Expect a `data` object in this shape. This is an illustrative result; the returned values and timestamp can differ, and metadata fields may be omitted.
+
+    ```json
+    {
+      "data": {
+        "contractAddress": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+        "network": "eth-mainnet",
+        "name": "USD Coin",
+        "symbol": "USDC",
+        "decimals": 6,
+        "classification": "benign",
+        "signals": ["verified_legit"],
+        "confidence": 1,
+        "scannedAt": "2026-11-18T12:00:00Z"
+      }
+    }
+    ```
+  </Step>
+
+  <Step title="Act on the result">
+    Choose the display policy for your app. This example shows benign tokens, hides spam, and warns about scam or unknown classifications. It also warns if a future response contains an unfamiliar classification.
+
+    ```typescript
+    function displayAction(classification: string): "show" | "hide" | "warn" {
+      switch (classification) {
+        case "benign":
+          return "show";
+        case "spam":
+          return "hide";
+        case "scam":
+        case "unknown":
+        default:
+          return "warn";
+      }
+    }
+
+    console.log(displayAction(protection.classification));
+    ```
+
+    For the illustrative benign result above, this prints `show`.
+  </Step>
+
+  <Step title="Handle pending results and errors">
+    If the token hasn't been analyzed yet, the API returns `202 Accepted` with `{"data": null}`. `null` means "still analyzing", not a classification. Wait the number of seconds in the `Retry-After` response header, then send the same request again.
+
+    The TypeScript helper makes at most four attempts. It checks for `202` before `response.ok`, because `fetch` treats a `202` as a successful response. On `202`, it waits for `Retry-After` and sends the request again. It also retries HTTP `429` and `503` with exponential backoff, waiting at least as long as `Retry-After` when present. It accepts that header as seconds or an HTTP date. The helper doesn't wait after the last attempt; if the token is still pending, it throws a "still being analyzed" error so your app can try again later.
+
+    An address with no contract code, such as a wallet, can't be a token. The API returns HTTP `400` with the message `address is not a token contract` instead of a classification. The helper surfaces `400` and other HTTP errors without retrying. Network errors are also surfaced so your app can decide what to do next.
+  </Step>
+</Steps>
+
+See the [endpoint reference](/docs/data/token-protection-api/endpoints/get-token-protection) for the complete request, response and signal definitions.
