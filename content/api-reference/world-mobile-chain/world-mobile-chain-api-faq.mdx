@@ -29,5 +29,12 @@ When accessing the World Mobile Chain network via a node provider like Alchemy, 
 ## Which libraries support WorldMobileChain?
 Common Ethereum libraries like [ethers.js](https://docs.ethers.org/v5/) should be compatible with WorldMobileChain, given its EVM nature.
 
+## Did `eth_sendRawTransaction` and `eth_sendRawTransactionSync` change on WorldMobileChain?
+
+Starting December 2, 2026 on testnets, with mainnets to follow, these methods respond sooner. See [Arbitrum's notice](https://docs.arbitrum.io/notices/transaction-submission-changes-notice) for details.
+
+- [`eth_sendRawTransaction`](/docs/chains/world-mobile-chain/world-mobile-chain-api-endpoints/eth-send-raw-transaction) returns the transaction hash when the transaction enters the sequencer's queue. It no longer returns errors that occur at block time, such as a nonce gap or a fee cap below the base fee.
+- [`eth_sendRawTransactionSync`](/docs/chains/world-mobile-chain/world-mobile-chain-api-endpoints/eth-send-raw-transaction-sync) returns a receipt as soon as the sequencer executes the transaction. `blockHash` is `0x000…000`. To get the canonical receipt, poll `eth_getTransactionReceipt`.
+
 ## My question isn’t here, where can I get help?
 If you have any questions or feedback, contact us at support@alchemy.com or open a ticket in the Alchemy Dashboard.
