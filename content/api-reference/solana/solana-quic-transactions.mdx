@@ -91,7 +91,7 @@ Any server name works in your connect call.
 
 Send one transaction for each stream. Write only the transaction bytes, with no length, prefix, or framing. The server does not accept bidirectional streams, and it does not send a response.
 
-The server drops a transaction with no error if it is malformed, larger than 1,232 bytes, or has a tip below the minimum. FastSend accepts legacy, v0, and v1 transactions.
+The server drops a transaction with no error if it is malformed, over the size limit for its version, or has a tip below the minimum. FastSend accepts legacy, v0, and v1 transactions. Legacy and v0 transactions can be up to 1,232 bytes, and v1 transactions can be up to 4,096 bytes.
 
 To find out if a transaction landed, take its signature from the signed transaction. Then check it with [`getSignatureStatuses`](/docs/chains/solana/solana-api-endpoints/get-signature-statuses) on any Solana RPC endpoint.
 
@@ -99,7 +99,7 @@ To find out if a transaction landed, take its signature from the signed transact
 
 | Limit | Value |
 | --- | --- |
-| Transaction size | 1,232 bytes at most |
+| Transaction size | 1,232 bytes at most for legacy and v0, and 4,096 bytes at most for v1 |
 | Transaction versions | Legacy, v0, and v1 |
 | Concurrent streams for each connection | 128. More streams wait until one finishes. |
 | Time to write a stream | 5 seconds from when the server accepts the stream. After that, the transaction is dropped. |
