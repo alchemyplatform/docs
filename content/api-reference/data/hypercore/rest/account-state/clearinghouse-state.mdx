@@ -1,0 +1,99 @@
+---
+title: "Clearinghouse state"
+description: "Returns a user's perpetual positions, margin summary, and withdrawable balance."
+---
+
+<Markdown src="../../../../shared/preview-notice-beta.mdx" />
+
+# Clearinghouse state
+
+Returns a user's perpetual positions, margin summary, and withdrawable balance on one perpetual DEX. For spot balances, use [spotClearinghouseState](/docs/data/hypercore/rest-api/account-state/spot-clearinghouse-state).
+
+## Request
+
+`POST https://hyperliquid-mainnet.g.alchemy.com/v2/{apiKey}/info`
+
+| Parameter | Type   | Required | Description                                                               |
+| --------- | ------ | -------- | ------------------------------------------------------------------------- |
+| `type`    | string | Yes      | Selects `clearinghouseState`.                                             |
+| `user`    | string | Yes      | Master or sub-account address.                                            |
+| `dex`     | string | No       | Perpetual DEX name. Defaults to the empty string, the first perpetual DEX. |
+
+```json
+{
+  "type": "clearinghouseState",
+  "user": "0xdca93881dc77fbc892f6b5ae2c1781b9eb5c8eed"
+}
+```
+
+## Response fields
+
+| Field                                             | Type          | Description                                                        |
+| ------------------------------------------------- | ------------- | ------------------------------------------------------------------ |
+| `assetPositions[]`                                | array         | Open perpetual positions.                                          |
+| `assetPositions[].type`                           | string        | Position mode, for example `oneWay`.                               |
+| `assetPositions[].position.coin`                  | string        | Market name.                                                       |
+| `assetPositions[].position.szi`                   | string        | Signed position size; negative for shorts.                         |
+| `assetPositions[].position.entryPx`               | string        | Average entry price.                                               |
+| `assetPositions[].position.positionValue`         | string        | Position value at the mark price.                                  |
+| `assetPositions[].position.unrealizedPnl`         | string        | Unrealized profit and loss.                                        |
+| `assetPositions[].position.returnOnEquity`        | string        | Return on equity.                                                  |
+| `assetPositions[].position.liquidationPx`         | string \| null | Estimated liquidation price, or `null` when not applicable.       |
+| `assetPositions[].position.marginUsed`            | string        | Margin allocated to the position.                                  |
+| `assetPositions[].position.maxLeverage`           | integer       | Maximum leverage for the market.                                   |
+| `assetPositions[].position.leverage`              | object        | Leverage `type` (`cross` or `isolated`), `value`, and for isolated positions `rawUsd`. |
+| `assetPositions[].position.cumFunding`            | object        | Cumulative funding `allTime`, `sinceOpen`, and `sinceChange`.      |
+| `marginSummary`                                   | object        | Account totals: `accountValue`, `totalNtlPos`, `totalRawUsd`, `totalMarginUsed`. |
+| `crossMarginSummary`                              | object        | The same totals for cross-margin positions only.                   |
+| `crossMaintenanceMarginUsed`                      | string        | Maintenance margin used by cross positions.                        |
+| `withdrawable`                                    | string        | Amount the account can withdraw.                                   |
+| `time`                                            | integer       | Millisecond timestamp of the snapshot.                             |
+
+## Response example
+
+This excerpt shows selected records and fields from a production response.
+
+```json
+{
+  "marginSummary": {
+    "accountValue": "9.242765",
+    "totalNtlPos": "69.2896",
+    "totalRawUsd": "-60.046835",
+    "totalMarginUsed": "13.85792"
+  },
+  "crossMarginSummary": {
+    "accountValue": "9.242765",
+    "totalNtlPos": "69.2896",
+    "totalRawUsd": "-60.046835",
+    "totalMarginUsed": "13.85792"
+  },
+  "crossMaintenanceMarginUsed": "0.86612",
+  "withdrawable": "0.0",
+  "assetPositions": [
+    {
+      "type": "oneWay",
+      "position": {
+        "coin": "BTC",
+        "szi": "0.00118",
+        "leverage": {
+          "type": "cross",
+          "value": 5
+        },
+        "entryPx": "63540.0",
+        "positionValue": "69.2896",
+        "unrealizedPnl": "-5.6876",
+        "returnOnEquity": "-0.3792886371",
+        "liquidationPx": "48578.4578416649",
+        "marginUsed": "13.85792",
+        "maxLeverage": 40,
+        "cumFunding": {
+          "allTime": "42.619692",
+          "sinceOpen": "0.070739",
+          "sinceChange": "0.070739"
+        }
+      }
+    }
+  ],
+  "time": 1796074282926
+}
+```

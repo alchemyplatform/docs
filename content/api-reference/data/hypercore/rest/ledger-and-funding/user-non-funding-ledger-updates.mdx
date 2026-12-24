@@ -1,38 +1,50 @@
 ---
 title: "Non-funding ledger updates"
-description: "HyperCore private-preview documentation."
+description: "Returns deposits, transfers, withdrawals, and other non-funding ledger activity over a time range."
 ---
 
-<Markdown src="../../../../shared/preview-notice-october.mdx" />
+<Markdown src="../../../../shared/preview-notice-beta.mdx" />
 
 # Non-funding ledger updates
 
-Returns deposits, transfers, withdrawals, and other non-funding ledger activity over a time range.
+Retrieve deposits, transfers, withdrawals, and other non-funding ledger activity over a time range.
 
+## Limits and coverage
 
-<Note>
+Returns up to 2,000 records, oldest first when you provide `startTime`. To continue, overlap the next window with the last returned timestamp and deduplicate records. See [Time ranges and pagination](/docs/data/hypercore/rest-api#time-ranges-and-pagination).
 
-  **Coming with HyperCore.** This read is documented but is not yet callable.
+If you omit `startTime`, the response contains the most recent 2,000 records, newest first.
 
-</Note>
+To query events by block instead of by wallet, use [Ledger updates by block](/docs/data/hypercore/rest-api/ledger-and-funding/ledger-updates-by-block).
+
+For `deposit` and `withdraw` events, `hash` is the Arbitrum bridge transaction hash, not a Hyperliquid transaction hash. Neither `txDetails` nor Hyperliquid's own explorer resolves these hashes. Our `txDetails` response is HTTP `200` with an error that identifies the bridge hash:
+
+```json
+{
+  "type": "error",
+  "message": "not a Hyperliquid L1 transaction hash. Deposits and withdrawals carry the Arbitrum bridge transaction hash in the ledger (allLedgerUpdates, userNonFundingLedgerUpdates): that transaction lives on Arbitrum and cannot be resolved here nor on the Hyperliquid explorer; look it up on an Arbitrum explorer. Only hashes returned by txDetails, userDetails or blockDetails resolve."
+}
+```
+
+See the [production bridge-hash example](/docs/data/hypercore/rest-api/transactions/transaction-details#deposit-and-withdrawal-hashes).
 
 ## Request
 
-`POST /{apiKey}/info`
+`POST https://hyperliquid-mainnet.g.alchemy.com/v2/{apiKey}/info`
 
-| Parameter   | Type    | Required | Description                                                       |
-| ----------- | ------- | -------- | ----------------------------------------------------------------- |
-| `type`      | string  | Yes      | Selects `userNonFundingLedgerUpdates`.                            |
-| `user`      | string  | Yes      | Master or sub-account address.                                    |
-| `startTime` | integer | Yes      | Inclusive start time in milliseconds.                             |
-| `endTime`   | integer | No       | Inclusive end time in milliseconds; defaults to the current time. |
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `type` | string | Yes | Selects `userNonFundingLedgerUpdates`. |
+| `user` | string | Yes | Master or sub-account address. |
+| `startTime` | integer | Yes | Start time as a Unix timestamp in milliseconds. |
+| `endTime` | integer | No | End time as a Unix timestamp in milliseconds; defaults to the current time. |
 
 ```json
 {
   "type": "userNonFundingLedgerUpdates",
-  "user": "0x0000000000000000000000000000000000000000",
-  "startTime": 1735689600000,
-  "endTime": 1735776000000
+  "user": "0xcc1a4be5746624dfc37700fb45e3b6f17e1077ff",
+  "startTime": 1794239830000,
+  "endTime": 1794239832000
 }
 ```
 
@@ -43,17 +55,32 @@ Returns deposits, transfers, withdrawals, and other non-funding ledger activity 
 | `[]`            | array   | Non-funding ledger events for the requested time range.  |
 | `[].delta`      | object  | Event-specific payload; use `type` to select its schema. |
 | `[].delta.type` | string  | Ledger event kind that determines the `delta` shape.     |
-| `[].hash`       | string  | Transaction hash that recorded the ledger event.         |
+| `[].hash`       | string  | Transaction hash for the event; an Arbitrum bridge transaction hash for `deposit` and `withdraw`. |
 | `[].time`       | integer | Millisecond timestamp of the ledger event.               |
 
 ## Response example
 
+This excerpt shows selected records and fields from a production response.
+
 ```json
 [
   {
-    "delta": { "type": "deposit", "usdc": "100.0" },
-    "hash": "0xa166e3fa63c25663024b03f2e0da011a00307e4017465df020210d3d432e7cb8",
-    "time": 1681222254710
+    "time": 1794239830944,
+    "hash": "0x656a262cc3d1fbe666e304486d20ed0204bc00125ed51ab80932d17f82d5d5d1",
+    "delta": {
+      "type": "send",
+      "user": "0xcc1a4be5746624dfc37700fb45e3b6f17e1077ff",
+      "destination": "0x703f3c82c175bd3c362840e8cb2ccad50a77e695",
+      "sourceDex": "",
+      "destinationDex": "",
+      "token": "USDC",
+      "amount": "17.812059",
+      "usdcValue": "17.812059",
+      "fee": "0.0",
+      "nativeTokenFee": "0.0",
+      "nonce": 1794239830162,
+      "feeToken": ""
+    }
   }
 ]
 ```

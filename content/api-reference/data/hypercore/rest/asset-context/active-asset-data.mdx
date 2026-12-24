@@ -1,24 +1,17 @@
 ---
 title: "Active asset data"
-description: "HyperCore private-preview documentation."
+description: "Returns a user's active perpetual-market trading capacity and leverage for one coin."
 ---
 
-<Markdown src="../../../../shared/preview-notice-october.mdx" />
+<Markdown src="../../../../shared/preview-notice-beta.mdx" />
 
 # Active asset data
 
 Returns a user's active perpetual-market trading capacity and leverage for one coin.
 
-
-<Note>
-
-  **Available now.** This read is served at the interim endpoint today.
-
-</Note>
-
 ## Request
 
-`POST /{apiKey}/info`
+`POST https://hyperliquid-mainnet.g.alchemy.com/v2/{apiKey}/info`
 
 | Parameter | Type   | Required | Description                    |
 | --------- | ------ | -------- | ------------------------------ |
@@ -29,7 +22,7 @@ Returns a user's active perpetual-market trading capacity and leverage for one c
 ```json
 {
   "type": "activeAssetData",
-  "user": "0x0000000000000000000000000000000000000000",
+  "user": "0xdca93881dc77fbc892f6b5ae2c1781b9eb5c8eed",
   "coin": "BTC"
 }
 ```
@@ -50,33 +43,24 @@ Returns a user's active perpetual-market trading capacity and leverage for one c
 
 ## Response example
 
-<Tabs>
-<Tab title="First perpetual DEX">
+This excerpt shows selected records and fields from a production response.
 
 ```json
 {
-  "user": "0xb65822a30bbaaa68942d6f4c43d78704faeabbbb",
-  "coin": "APT",
-  "leverage": { "type": "cross", "value": 3 },
-  "maxTradeSzs": ["24836370.4400000013", "24836370.4400000013"],
-  "availableToTrade": ["37019438.0284740031", "37019438.0284740031"],
-  "markPx": "4.4716"
+  "user": "0xdca93881dc77fbc892f6b5ae2c1781b9eb5c8eed",
+  "coin": "BTC",
+  "leverage": {
+    "type": "cross",
+    "value": 5
+  },
+  "maxTradeSzs": [
+    "0.0",
+    "0.00226"
+  ],
+  "availableToTrade": [
+    "0.0",
+    "26.541711"
+  ],
+  "markPx": "58720.6"
 }
 ```
-
-</Tab>
-<Tab title="HIP-3 DEX">
-
-```json
-{
-  "user": "0xa15099a30bbf2e68942d6f4c43d70d04faeab0a0",
-  "coin": "xyz:XYZ100",
-  "leverage": { "type": "isolated", "value": 20, "rawUsd": "0.0" },
-  "maxTradeSzs": ["0.0", "0.0"],
-  "availableToTrade": ["0.0", "0.0"],
-  "markPx": "25451.0"
-}
-```
-
-</Tab>
-</Tabs>
