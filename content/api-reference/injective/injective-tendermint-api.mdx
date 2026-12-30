@@ -1,0 +1,67 @@
+---
+title: Injective Tendermint (CometBFT) API
+description: How to query Injective Mainnet's CometBFT/Tendermint RPC methods through Alchemy
+subtitle: CometBFT RPC methods available on Injective Mainnet
+slug: reference/injective-tendermint-api
+---
+
+*To use the Injective Tendermint API, you need an Alchemy account. [Create a free account](https://dashboard.alchemy.com/signup) to get started.*
+
+## What is the Injective Tendermint API?
+
+Injective runs on the Cosmos SDK with CometBFT (formerly Tendermint) consensus. In addition to the [EVM JSON-RPC surface](/docs/injective/injective-api-overview) documented for Injective, Alchemy also serves a subset of the native CometBFT RPC on **Injective Mainnet**. This lets you query consensus-layer data — like raw blocks, block results (including `finalize_block_events`), and transaction search — that isn't exposed through the EVM-compatible `eth_*` methods.
+
+<Warning>
+The Tendermint API is available on **Injective Mainnet only**. Injective Testnet does not serve this method group.
+</Warning>
+
+## How to call it
+
+Unlike the EVM JSON-RPC methods, these are called as `GET` requests against the method name as a path segment:
+
+```
+GET https://injective-mainnet.g.alchemy.com/v2/{apiKey}/{method}
+```
+
+For example, to fetch block results (including `finalize_block_events`) at a given height:
+
+<CodeGroup>
+  ```shell curl
+  curl --request GET \
+    --url 'https://injective-mainnet.g.alchemy.com/v2/YOUR_API_KEY/block_results?height=170000000'
+  ```
+</CodeGroup>
+
+## Supported methods
+
+| | |
+| --- | --- |
+| `health` | `status` |
+| `abci_info` | `abci_query` |
+| `block` | `block_by_hash` |
+| `block_results` | `block_search` |
+| `blockchain` | `broadcast_tx` |
+| `check_tx` | `commit` |
+| `consensus_params` | `genesis_chunked` |
+| `header` | `header_by_hash` |
+| `num_unconfirmed_txs` | `tx_search` |
+| `unconfirmed_txs` | `validators` |
+
+These follow the standard [CometBFT RPC](https://docs.cometbft.com/main/rpc/) request/response shapes for each method.
+
+## Methods that are not supported
+
+The following methods are intentionally blocked and return a JSON-RPC `-32601` error (`"<method> is not supported on Injective"`):
+
+* `net_info` — would expose the node's peer list, including peer IPs and node IDs
+* `consensus_state` — exposes consensus internals that aren't needed for typical API use
+* `dump_consensus_state` — returns the full consensus state (large, expensive, and also leaks peer information)
+* `broadcast_tx_commit` — holds the connection open until the transaction is included (up to 10 seconds); use `broadcast_tx` (fire-and-forget) or `check_tx` instead
+
+## Historical data availability
+
+Archive queries (e.g. `block_results` at an older height) are only available **from block height `160,612,830` onward**. No Injective archive provider has the chain's full history — it's tens of terabytes and no public snapshots exist for the earlier range. Requests for heights before `160,612,830` will fail.
+
+## Next steps
+
+See the [Injective API overview](/docs/injective/injective-api-overview) for the EVM JSON-RPC method list, or the [Injective API quickstart](/docs/reference/injective-api-quickstart) to get started with an API key.
